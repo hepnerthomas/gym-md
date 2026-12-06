@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { CATEGORY_LABELS, equipment, equipmentByCategory } from '@gymmd/taxonomy';
 
 export default function HomePage() {
@@ -8,6 +9,9 @@ export default function HomePage() {
       <p className="lead">
         Every gym&apos;s equipment as a machine-readable inventory, so Claude can find you a gym and
         plan around what is actually there.
+      </p>
+      <p>
+        <Link href="/gyms">Browse gyms</Link>
       </p>
 
       <section aria-labelledby="taxonomy-heading">

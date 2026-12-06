@@ -68,3 +68,85 @@ h2 {
 .stats strong {
   font-variant-numeric: tabular-nums;
 }
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+code {
+  font-size: 0.9em;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.empty {
+  margin-top: 2rem;
+}
+
+.cards {
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.card {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.card p {
+  margin: 0.25rem 0 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.badge {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-owner_verified,
+.badge-member_verified,
+.badge-fresh {
+  border-color: #2e7d4f;
+  color: #2e7d4f;
+}
+
+.badge-aging {
+  border-color: #9a6b00;
+  color: #9a6b00;
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge-owner_verified,
+  .badge-member_verified,
+  .badge-fresh {
+    border-color: #6fcf97;
+    color: #6fcf97;
+  }
+
+  .badge-aging {
+    border-color: #e0b252;
+    color: #e0b252;
+  }
+}

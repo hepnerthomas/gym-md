@@ -1,9 +1,9 @@
 CREATE TYPE "public"."asset_kind" AS ENUM('photo', 'frame');--> statement-breakpoint
 CREATE TYPE "public"."claim_status" AS ENUM('pending', 'verified', 'rejected');--> statement-breakpoint
 CREATE TYPE "public"."freshness" AS ENUM('fresh', 'aging', 'stale');--> statement-breakpoint
-CREATE TYPE "public"."submission_item_source" AS ENUM('model', 'user_added', 'user_edited');--> statement-breakpoint
+CREATE TYPE "public"."submission_item_source" AS ENUM('model', 'user_added', 'user_edited', 'user_removed');--> statement-breakpoint
 CREATE TYPE "public"."submission_source" AS ENUM('maps_bootstrap', 'member', 'owner');--> statement-breakpoint
-CREATE TYPE "public"."submission_status" AS ENUM('processing', 'draft', 'confirmed', 'discarded');--> statement-breakpoint
+CREATE TYPE "public"."submission_status" AS ENUM('processing', 'draft', 'confirmed', 'discarded', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."verification" AS ENUM('unverified', 'member_verified', 'owner_verified');--> statement-breakpoint
 CREATE TABLE "assets" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -13,7 +13,8 @@ CREATE TABLE "assets" (
 	"phash" text,
 	"frame_index" integer,
 	"width" integer,
-	"height" integer
+	"height" integer,
+	"extraction_failed" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "claims" (
@@ -42,6 +43,7 @@ CREATE TABLE "gym_equipment" (
 	"gym_id" uuid NOT NULL,
 	"equipment_id" text NOT NULL,
 	"count" integer DEFAULT 1 NOT NULL,
+	"count_unknown" boolean DEFAULT false NOT NULL,
 	"attributes_json" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"confidence" real NOT NULL,
 	"disputed" boolean DEFAULT false NOT NULL,
@@ -63,6 +65,7 @@ CREATE TABLE "gyms" (
 	"place_id" text,
 	"city" text NOT NULL,
 	"hours_json" jsonb,
+	"peak_times" text,
 	"freshness" "freshness" DEFAULT 'fresh' NOT NULL,
 	"verification" "verification" DEFAULT 'unverified' NOT NULL,
 	"search_doc" "tsvector",
@@ -75,6 +78,7 @@ CREATE TABLE "submission_items" (
 	"submission_id" uuid NOT NULL,
 	"equipment_id" text NOT NULL,
 	"count" integer DEFAULT 1 NOT NULL,
+	"count_unknown" boolean DEFAULT false NOT NULL,
 	"attributes_json" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"confidence" real NOT NULL,
 	"source" "submission_item_source" DEFAULT 'model' NOT NULL,
@@ -92,6 +96,11 @@ CREATE TABLE "submissions" (
 	"source" "submission_source" DEFAULT 'member' NOT NULL,
 	"notes" text,
 	"hours_json" jsonb,
+	"peak_times" text,
+	"frames_total" integer DEFAULT 0 NOT NULL,
+	"frames_done" integer DEFAULT 0 NOT NULL,
+	"error" text,
+	"unknown_items" text[] DEFAULT '{}'::text[] NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"confirmed_at" timestamp with time zone
 );

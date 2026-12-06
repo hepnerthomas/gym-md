@@ -1,6 +1,7 @@
 /**
  * GymMD data model. Field names follow the "Data model" section of
- * GymMD-PRD.md; nothing here goes beyond the fields that section lists.
+ * GymMD-PRD.md. Six additions go beyond the fields that section lists; each
+ * stores behaviour the PRD describes elsewhere and is marked "Addition" below.
  *
  * `equipment_id` columns hold ids from packages/taxonomy/equipment.json. The
  * taxonomy is a checked-in file, not a table, so there is no foreign key.
@@ -32,9 +33,11 @@ import type { Attributes } from '@gymmd/taxonomy';
 export const FRESHNESS = ['fresh', 'aging', 'stale'] as const;
 /** Lowest to highest. Merge precedence is owner over member over bootstrap. */
 export const VERIFICATION = ['unverified', 'member_verified', 'owner_verified'] as const;
-export const SUBMISSION_STATUS = ['processing', 'draft', 'confirmed', 'discarded'] as const;
+/** Addition: `failed` is the error state a contributor can retry from without re-uploading. */
+export const SUBMISSION_STATUS = ['processing', 'draft', 'confirmed', 'discarded', 'failed'] as const;
 export const SUBMISSION_SOURCE = ['maps_bootstrap', 'member', 'owner'] as const;
-export const SUBMISSION_ITEM_SOURCE = ['model', 'user_added', 'user_edited'] as const;
+/** Addition: `user_removed` records "this is gone", which deletes the item on merge. */
+export const SUBMISSION_ITEM_SOURCE = ['model', 'user_added', 'user_edited', 'user_removed'] as const;
 export const ASSET_KIND = ['photo', 'frame'] as const;
 /** The PRD names the column but not its values; these are an assumption. */
 export const CLAIM_STATUS = ['pending', 'verified', 'rejected'] as const;
@@ -99,6 +102,8 @@ export const gyms = pgTable(
     placeId: text('place_id'),
     city: text('city').notNull(),
     hoursJson: jsonb('hours_json').$type<HoursJson>(),
+    /** Addition: free text from the newest submission that gave one; shown in gym.md. */
+    peakTimes: text('peak_times'),
     freshness: freshnessEnum('freshness').notNull().default('fresh'),
     verification: verificationEnum('verification').notNull().default('unverified'),
     /** Denormalised search text, rebuilt by the nightly job. */
@@ -129,6 +134,8 @@ export const gymEquipment = pgTable(
       .references(() => gyms.id, { onDelete: 'cascade' }),
     equipmentId: text('equipment_id').notNull(),
     count: integer('count').notNull().default(1),
+    /** Addition: true when the count is a placeholder, as for bootstrap items. */
+    countUnknown: boolean('count_unknown').notNull().default(false),
     attributesJson: jsonb('attributes_json').$type<Attributes>().notNull().default({}),
     confidence: real('confidence').notNull(),
     disputed: boolean('disputed').notNull().default(false),
@@ -160,6 +167,15 @@ export const submissions = pgTable(
     source: submissionSourceEnum('source').notNull().default('member'),
     notes: text('notes'),
     hoursJson: jsonb('hours_json').$type<HoursJson>(),
+    /** Addition: optional free text from the confirm form. */
+    peakTimes: text('peak_times'),
+    /** Addition: extraction progress, shown as "34 of 80 frames". */
+    framesTotal: integer('frames_total').notNull().default(0),
+    framesDone: integer('frames_done').notNull().default(0),
+    /** Addition: why extraction failed; set together with status `failed`. */
+    error: text('error'),
+    /** Addition: things the model saw that are not in the taxonomy, offered as suggestions. */
+    unknownItems: text('unknown_items').array().notNull().default(sql`'{}'::text[]`),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     confirmedAt: timestamptz('confirmed_at'),
   },
@@ -178,6 +194,8 @@ export const submissionItems = pgTable(
       .references(() => submissions.id, { onDelete: 'cascade' }),
     equipmentId: text('equipment_id').notNull(),
     count: integer('count').notNull().default(1),
+    /** Addition: true when the count is a placeholder, as for bootstrap items. */
+    countUnknown: boolean('count_unknown').notNull().default(false),
     attributesJson: jsonb('attributes_json').$type<Attributes>().notNull().default({}),
     confidence: real('confidence').notNull(),
     source: submissionItemSourceEnum('source').notNull().default('model'),
@@ -210,6 +228,8 @@ export const assets = pgTable(
     frameIndex: integer('frame_index'),
     width: integer('width'),
     height: integer('height'),
+    /** Addition: true when the frame's batch returned invalid output twice. */
+    extractionFailed: boolean('extraction_failed').notNull().default(false),
   },
   (t) => [
     uniqueIndex('assets_storage_key_key').on(t.storageKey),

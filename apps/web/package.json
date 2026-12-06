@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@gymmd/db": "workspace:*",
     "@gymmd/taxonomy": "workspace:*",
     "next": "^16.5.0",
     "react": "^19.3.1",

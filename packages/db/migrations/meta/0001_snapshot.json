@@ -1,5 +1,5 @@
 {
-  "id": "9a498e34-fc7d-49f6-a53f-f0e6eef6821b",
+  "id": "acf4873b-7291-4b17-81a3-2be5e4b004d5",
   "prevId": "2e36033f-d39d-4108-82e0-87d46ab1ad2f",
   "version": "7",
   "dialect": "postgresql",
@@ -57,6 +57,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "extraction_failed": {
+          "name": "extraction_failed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -348,6 +355,13 @@
           "notNull": true,
           "default": 1
         },
+        "count_unknown": {
+          "name": "count_unknown",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "attributes_json": {
           "name": "attributes_json",
           "type": "jsonb",
@@ -504,6 +518,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "peak_times": {
+          "name": "peak_times",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "freshness": {
           "name": "freshness",
           "type": "freshness",
@@ -650,6 +670,13 @@
           "notNull": true,
           "default": 1
         },
+        "count_unknown": {
+          "name": "count_unknown",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "attributes_json": {
           "name": "attributes_json",
           "type": "jsonb",
@@ -769,6 +796,39 @@
           "primaryKey": false,
           "notNull": false
         },
+        "peak_times": {
+          "name": "peak_times",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "frames_total": {
+          "name": "frames_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "frames_done": {
+          "name": "frames_done",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unknown_items": {
+          "name": "unknown_items",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -876,7 +936,8 @@
       "values": [
         "model",
         "user_added",
-        "user_edited"
+        "user_edited",
+        "user_removed"
       ]
     },
     "public.submission_source": {
@@ -895,7 +956,8 @@
         "processing",
         "draft",
         "confirmed",
-        "discarded"
+        "discarded",
+        "failed"
       ]
     },
     "public.verification": {

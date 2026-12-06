@@ -13,7 +13,9 @@
     "test": "pnpm -r --if-present test",
     "taxonomy:validate": "pnpm --filter @gymmd/taxonomy validate",
     "db:up": "docker compose up -d db",
-    "db:generate": "pnpm --filter @gymmd/db generate"
+    "db:generate": "pnpm --filter @gymmd/db generate",
+    "db:migrate": "pnpm --filter @gymmd/db migrate",
+    "db:seed": "pnpm --filter @gymmd/db seed"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

@@ -5,7 +5,8 @@ import { assets, claims, extractionRuns, gymEquipment, gyms, submissionItems, su
 
 /**
  * The fields GymMD-PRD.md lists for each table ("Tables (Postgres)"), plus
- * `verification` and `source` from its "Verification levels" paragraph.
+ * `verification` and `source` from its "Verification levels" paragraph. The
+ * last line of each list holds the approved additions (see schema.ts).
  */
 const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
   [
@@ -14,6 +15,7 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'id', 'slug', 'name', 'address', 'lat', 'lng', 'place_id', 'city', 'hours_json',
       'freshness', 'search_doc', 'created_at', 'verification',
+      'peak_times',
     ],
   ],
   [
@@ -22,6 +24,7 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'gym_id', 'equipment_id', 'count', 'attributes_json', 'confidence', 'disputed',
       'last_verified', 'evidence_asset_ids', 'verification',
+      'count_unknown',
     ],
   ],
   [
@@ -30,6 +33,7 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'id', 'gym_id', 'contributor_email', 'status', 'notes', 'hours_json', 'created_at',
       'confirmed_at', 'source',
+      'peak_times', 'frames_total', 'frames_done', 'error', 'unknown_items',
     ],
   ],
   [
@@ -38,12 +42,16 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'submission_id', 'equipment_id', 'count', 'attributes_json', 'confidence', 'source',
       'evidence_asset_ids',
+      'count_unknown',
     ],
   ],
   [
     'assets',
     assets,
-    ['id', 'submission_id', 'kind', 'storage_key', 'phash', 'frame_index', 'width', 'height'],
+    [
+      'id', 'submission_id', 'kind', 'storage_key', 'phash', 'frame_index', 'width', 'height',
+      'extraction_failed',
+    ],
   ],
   [
     'extraction_runs',
@@ -57,7 +65,7 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
 ];
 
 for (const [name, table, expected] of PRD_TABLES) {
-  test(`${name} has exactly the fields the PRD lists`, () => {
+  test(`${name} has the PRD's fields and the approved additions, nothing else`, () => {
     const config = getTableConfig(table);
     assert.equal(config.name, name);
     assert.deepEqual(config.columns.map((c) => c.name).sort(), [...expected].sort());
@@ -69,9 +77,9 @@ test('enum columns carry the values the PRD names', () => {
     getTableConfig(table).columns.find((c) => c.name === column)?.enumValues;
   assert.deepEqual(values(gyms, 'freshness'), ['fresh', 'aging', 'stale']);
   assert.deepEqual(values(gyms, 'verification'), ['unverified', 'member_verified', 'owner_verified']);
-  assert.deepEqual(values(submissions, 'status'), ['processing', 'draft', 'confirmed', 'discarded']);
+  assert.deepEqual(values(submissions, 'status'), ['processing', 'draft', 'confirmed', 'discarded', 'failed']);
   assert.deepEqual(values(submissions, 'source'), ['maps_bootstrap', 'member', 'owner']);
-  assert.deepEqual(values(submissionItems, 'source'), ['model', 'user_added', 'user_edited']);
+  assert.deepEqual(values(submissionItems, 'source'), ['model', 'user_added', 'user_edited', 'user_removed']);
   assert.deepEqual(values(assets, 'kind'), ['photo', 'frame']);
 });
 
