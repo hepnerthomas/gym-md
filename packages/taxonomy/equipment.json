@@ -1,0 +1,1437 @@
+[
+  {
+    "id": "dumbbells",
+    "name": "Dumbbells",
+    "category": "free_weights",
+    "aliases": ["dumbbell", "dbs", "dumbbell set", "hex dumbbells"],
+    "countable": false,
+    "attributes": [
+      { "key": "range_kg", "kind": "range" }
+    ],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "kettlebells",
+    "name": "Kettlebells",
+    "category": "free_weights",
+    "aliases": ["kettlebell", "kb", "kettle bells"],
+    "countable": false,
+    "attributes": [
+      { "key": "range_kg", "kind": "range" }
+    ],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "fixed_barbells",
+    "name": "Fixed-weight barbells",
+    "category": "free_weights",
+    "aliases": ["fixed barbell", "preloaded barbells", "fixed weight bars", "fixed ez curl bars"],
+    "countable": false,
+    "attributes": [
+      { "key": "range_kg", "kind": "range" }
+    ],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "olympic_barbell",
+    "name": "Olympic barbell",
+    "category": "free_weights",
+    "aliases": ["barbell", "olympic bar", "20 kg bar", "power bar", "7 foot bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "womens_barbell",
+    "name": "Women's Olympic barbell (15 kg)",
+    "category": "free_weights",
+    "aliases": ["15 kg bar", "womens bar", "ladies bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "ez_curl_bar",
+    "name": "EZ curl bar",
+    "category": "free_weights",
+    "aliases": ["ez bar", "curl bar", "e-z bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["biceps", "triceps"]
+  },
+  {
+    "id": "tricep_bar",
+    "name": "Tricep bar",
+    "category": "free_weights",
+    "aliases": ["hammer curl bar", "neutral grip tricep bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["triceps", "biceps"]
+  },
+  {
+    "id": "trap_bar",
+    "name": "Trap bar",
+    "category": "free_weights",
+    "aliases": ["hex bar", "hexagonal bar", "open trap bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes", "hamstrings", "traps"]
+  },
+  {
+    "id": "safety_squat_bar",
+    "name": "Safety squat bar",
+    "category": "free_weights",
+    "aliases": ["ssb", "yoke bar", "safety bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes", "upper_back"]
+  },
+  {
+    "id": "swiss_bar",
+    "name": "Swiss bar",
+    "category": "free_weights",
+    "aliases": ["multi grip bar", "football bar", "neutral grip bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["chest", "triceps", "shoulders"]
+  },
+  {
+    "id": "cambered_bar",
+    "name": "Cambered bar",
+    "category": "free_weights",
+    "aliases": ["cambered squat bar", "buffalo bar", "bow bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes", "lower_back"]
+  },
+  {
+    "id": "deadlift_bar",
+    "name": "Deadlift bar",
+    "category": "free_weights",
+    "aliases": ["dl bar", "whippy deadlift bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["hamstrings", "glutes", "lower_back"]
+  },
+  {
+    "id": "weight_plates",
+    "name": "Weight plates",
+    "category": "free_weights",
+    "aliases": ["plates", "bumper plates", "iron plates", "calibrated plates", "olympic plates"],
+    "countable": false,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["bumper", "iron", "calibrated"] }
+    ],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "fractional_plates",
+    "name": "Fractional plates",
+    "category": "free_weights",
+    "aliases": ["change plates", "micro plates", "small plates"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "squat_rack",
+    "name": "Squat rack",
+    "category": "racks_benches",
+    "aliases": ["power rack", "power cage", "squat cage", "half rack", "squat stand", "full rack"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["power_rack", "half_rack", "squat_stand"] }
+    ],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "combo_rack",
+    "name": "Competition combo rack",
+    "category": "racks_benches",
+    "aliases": ["competition rack", "powerlifting combo rack", "ipf rack"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes", "chest"]
+  },
+  {
+    "id": "monolift",
+    "name": "Monolift",
+    "category": "racks_benches",
+    "aliases": ["mono lift", "monolift rack"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes"]
+  },
+  {
+    "id": "deadlift_platform",
+    "name": "Deadlift platform",
+    "category": "racks_benches",
+    "aliases": ["deadlift area", "deadlift station", "deadlift floor"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["hamstrings", "glutes", "lower_back"]
+  },
+  {
+    "id": "weightlifting_platform",
+    "name": "Olympic lifting platform",
+    "category": "racks_benches",
+    "aliases": ["lifting platform", "oly platform", "olympic platform"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "bench_press_station",
+    "name": "Flat bench press station",
+    "category": "racks_benches",
+    "aliases": ["bench press", "olympic flat bench", "bench press rack", "competition bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["chest", "triceps", "shoulders"]
+  },
+  {
+    "id": "incline_bench_press_station",
+    "name": "Incline bench press station",
+    "category": "racks_benches",
+    "aliases": ["incline bench press", "olympic incline bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["chest", "shoulders", "triceps"]
+  },
+  {
+    "id": "decline_bench_press_station",
+    "name": "Decline bench press station",
+    "category": "racks_benches",
+    "aliases": ["decline bench press", "olympic decline bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["chest", "triceps"]
+  },
+  {
+    "id": "military_press_bench",
+    "name": "Seated barbell shoulder press station",
+    "category": "racks_benches",
+    "aliases": ["olympic shoulder press bench", "seated military press", "barbell shoulder press rack"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["shoulders", "triceps"]
+  },
+  {
+    "id": "flat_bench",
+    "name": "Flat bench",
+    "category": "racks_benches",
+    "aliases": ["utility bench", "flat utility bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "adjustable_bench",
+    "name": "Adjustable bench",
+    "category": "racks_benches",
+    "aliases": ["incline bench", "decline bench", "fid bench", "adjustable incline bench", "multi adjustable bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "preacher_curl_bench",
+    "name": "Preacher curl bench",
+    "category": "racks_benches",
+    "aliases": ["preacher bench", "scott bench", "scott curl bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["biceps"]
+  },
+  {
+    "id": "ab_bench",
+    "name": "Ab bench",
+    "category": "racks_benches",
+    "aliases": ["sit up bench", "abdominal bench", "decline sit up bench", "crunch bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["abs"]
+  },
+  {
+    "id": "hyperextension_bench",
+    "name": "Hyperextension bench",
+    "category": "racks_benches",
+    "aliases": ["back extension bench", "45 degree back extension", "roman chair", "hyper bench"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lower_back", "glutes", "hamstrings"]
+  },
+  {
+    "id": "dip_station",
+    "name": "Dip station",
+    "category": "racks_benches",
+    "aliases": ["dip bars", "parallel dip bars", "dip stand"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["chest", "triceps", "shoulders"]
+  },
+  {
+    "id": "pull_up_bar",
+    "name": "Pull-up bar",
+    "category": "racks_benches",
+    "aliases": ["chin up bar", "pullup bar", "chinning bar", "wall mounted pull up bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lats", "biceps", "upper_back"]
+  },
+  {
+    "id": "power_tower",
+    "name": "Power tower",
+    "category": "racks_benches",
+    "aliases": ["captains chair", "vertical knee raise", "vkr", "knee raise station", "pull up dip station"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["abs", "hip_flexors", "lats", "triceps"]
+  },
+  {
+    "id": "landmine",
+    "name": "Landmine",
+    "category": "racks_benches",
+    "aliases": ["landmine attachment", "landmine station", "t-bar landmine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "leg_press",
+    "name": "Leg press",
+    "category": "machines",
+    "aliases": ["45 degree leg press", "incline leg press", "seated leg press", "horizontal leg press", "leg press machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["quads", "glutes", "hamstrings"]
+  },
+  {
+    "id": "hack_squat",
+    "name": "Hack squat machine",
+    "category": "machines",
+    "aliases": ["hack squat", "linear hack press"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["quads", "glutes"]
+  },
+  {
+    "id": "pendulum_squat",
+    "name": "Pendulum squat",
+    "category": "machines",
+    "aliases": ["pendulum squat machine", "pendulum"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes"]
+  },
+  {
+    "id": "belt_squat",
+    "name": "Belt squat machine",
+    "category": "machines",
+    "aliases": ["belt squat", "hip belt squat", "pit shark"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes"]
+  },
+  {
+    "id": "v_squat",
+    "name": "V-squat machine",
+    "category": "machines",
+    "aliases": ["v squat", "power squat machine", "lever squat", "super squat"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes"]
+  },
+  {
+    "id": "smith_machine",
+    "name": "Smith machine",
+    "category": "machines",
+    "aliases": ["smith", "smith press", "smith rack", "counterbalanced smith"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "leg_extension",
+    "name": "Leg extension",
+    "category": "machines",
+    "aliases": ["leg extension machine", "quad extension", "knee extension"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["quads"]
+  },
+  {
+    "id": "seated_leg_curl",
+    "name": "Seated leg curl",
+    "category": "machines",
+    "aliases": ["seated hamstring curl", "seated leg curl machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["hamstrings"]
+  },
+  {
+    "id": "lying_leg_curl",
+    "name": "Lying leg curl",
+    "category": "machines",
+    "aliases": ["prone leg curl", "lying hamstring curl", "leg curl"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["hamstrings"]
+  },
+  {
+    "id": "standing_leg_curl",
+    "name": "Standing leg curl",
+    "category": "machines",
+    "aliases": ["kneeling leg curl", "single leg curl", "standing hamstring curl"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["hamstrings"]
+  },
+  {
+    "id": "hip_abductor",
+    "name": "Hip abduction machine",
+    "category": "machines",
+    "aliases": ["abductor machine", "outer thigh machine", "hip abduction"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["abductors", "glutes"]
+  },
+  {
+    "id": "hip_adductor",
+    "name": "Hip adduction machine",
+    "category": "machines",
+    "aliases": ["adductor machine", "inner thigh machine", "hip adduction"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["adductors"]
+  },
+  {
+    "id": "glute_kickback_machine",
+    "name": "Glute kickback machine",
+    "category": "machines",
+    "aliases": ["glute machine", "rear kick machine", "donkey kick machine", "glute isolator"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["glutes"]
+  },
+  {
+    "id": "hip_thrust_machine",
+    "name": "Hip thrust machine",
+    "category": "machines",
+    "aliases": ["glute drive", "hip thrust bench", "glute bridge machine", "hip thruster"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["glutes", "hamstrings"]
+  },
+  {
+    "id": "standing_calf_raise",
+    "name": "Standing calf raise machine",
+    "category": "machines",
+    "aliases": ["standing calf raise", "standing calf machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["calves"]
+  },
+  {
+    "id": "seated_calf_raise",
+    "name": "Seated calf raise machine",
+    "category": "machines",
+    "aliases": ["seated calf raise", "seated calf machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["calves"]
+  },
+  {
+    "id": "chest_press_machine",
+    "name": "Chest press machine",
+    "category": "machines",
+    "aliases": ["seated chest press", "vertical chest press", "machine bench press", "iso-lateral chest press"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["chest", "triceps", "shoulders"]
+  },
+  {
+    "id": "incline_chest_press_machine",
+    "name": "Incline chest press machine",
+    "category": "machines",
+    "aliases": ["incline press machine", "incline machine press", "iso-lateral incline press"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["chest", "shoulders", "triceps"]
+  },
+  {
+    "id": "pec_deck",
+    "name": "Pec deck",
+    "category": "machines",
+    "aliases": ["pec fly machine", "chest fly machine", "butterfly machine", "pec fly"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["chest"]
+  },
+  {
+    "id": "shoulder_press_machine",
+    "name": "Shoulder press machine",
+    "category": "machines",
+    "aliases": ["overhead press machine", "seated shoulder press machine", "machine shoulder press"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["shoulders", "triceps"]
+  },
+  {
+    "id": "lateral_raise_machine",
+    "name": "Lateral raise machine",
+    "category": "machines",
+    "aliases": ["side raise machine", "deltoid raise machine", "lateral raise"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["shoulders"]
+  },
+  {
+    "id": "rear_delt_fly_machine",
+    "name": "Rear delt fly machine",
+    "category": "machines",
+    "aliases": ["reverse fly machine", "rear delt machine", "reverse pec deck"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["rear_delts", "upper_back"]
+  },
+  {
+    "id": "seated_row_machine",
+    "name": "Seated row machine",
+    "category": "machines",
+    "aliases": ["machine row", "chest supported row machine", "iso-lateral row", "plate loaded row"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["lats", "upper_back", "biceps"]
+  },
+  {
+    "id": "high_row_machine",
+    "name": "High row machine",
+    "category": "machines",
+    "aliases": ["iso-lateral high row", "plate loaded high row", "high row"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["lats", "upper_back", "biceps"]
+  },
+  {
+    "id": "t_bar_row",
+    "name": "T-bar row",
+    "category": "machines",
+    "aliases": ["t-bar row machine", "chest supported t-bar row", "lever row", "t-bar"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lats", "upper_back", "biceps"]
+  },
+  {
+    "id": "pullover_machine",
+    "name": "Pullover machine",
+    "category": "machines",
+    "aliases": ["lat pullover machine", "pullover", "machine pullover"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["lats", "chest"]
+  },
+  {
+    "id": "assisted_pull_up_machine",
+    "name": "Assisted pull-up machine",
+    "category": "machines",
+    "aliases": ["assisted chin dip machine", "assisted dip machine", "gravitron", "assisted pull up"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lats", "biceps", "triceps", "chest"]
+  },
+  {
+    "id": "back_extension_machine",
+    "name": "Back extension machine",
+    "category": "machines",
+    "aliases": ["lower back machine", "seated back extension", "lumbar extension machine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lower_back"]
+  },
+  {
+    "id": "bicep_curl_machine",
+    "name": "Bicep curl machine",
+    "category": "machines",
+    "aliases": ["preacher curl machine", "arm curl machine", "machine curl"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["biceps"]
+  },
+  {
+    "id": "tricep_extension_machine",
+    "name": "Tricep extension machine",
+    "category": "machines",
+    "aliases": ["tricep press machine", "seated tricep extension", "tricep machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["triceps"]
+  },
+  {
+    "id": "seated_dip_machine",
+    "name": "Seated dip machine",
+    "category": "machines",
+    "aliases": ["tricep dip machine", "dip press machine", "machine dip"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["triceps", "chest"]
+  },
+  {
+    "id": "ab_crunch_machine",
+    "name": "Ab crunch machine",
+    "category": "machines",
+    "aliases": ["abdominal machine", "ab machine", "seated crunch machine", "abdominal crunch"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["abs"]
+  },
+  {
+    "id": "rotary_torso",
+    "name": "Rotary torso machine",
+    "category": "machines",
+    "aliases": ["torso rotation machine", "oblique twist machine", "seated twist machine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["obliques"]
+  },
+  {
+    "id": "multi_hip",
+    "name": "Multi-hip machine",
+    "category": "machines",
+    "aliases": ["total hip machine", "standing hip machine", "4 way hip"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["glutes", "abductors", "adductors", "hip_flexors"]
+  },
+  {
+    "id": "cable_crossover",
+    "name": "Cable crossover",
+    "category": "cables",
+    "aliases": ["cable cross", "crossover machine", "cable crossover station"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "functional_trainer",
+    "name": "Functional trainer",
+    "category": "cables",
+    "aliases": ["dual adjustable pulley", "dap", "dual cable machine", "dual pulley"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "cable_column",
+    "name": "Adjustable cable column",
+    "category": "cables",
+    "aliases": ["single cable column", "adjustable pulley", "single adjustable pulley", "cable tower", "cable station"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "lat_pulldown",
+    "name": "Lat pulldown",
+    "category": "cables",
+    "aliases": ["lat pull down", "pulldown machine", "lat machine", "lat pulldown machine"],
+    "countable": true,
+    "attributes": [
+      { "key": "type", "kind": "enum", "options": ["plate_loaded", "selectorized"] }
+    ],
+    "muscle_groups": ["lats", "biceps", "upper_back"]
+  },
+  {
+    "id": "seated_cable_row",
+    "name": "Seated cable row",
+    "category": "cables",
+    "aliases": ["low row", "cable row", "long pull", "seated row"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lats", "upper_back", "biceps"]
+  },
+  {
+    "id": "multi_gym",
+    "name": "Multi-station gym",
+    "category": "cables",
+    "aliases": ["multi gym", "multi station", "jungle gym", "cable jungle", "4 stack multi gym"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "tricep_rope",
+    "name": "Tricep rope attachment",
+    "category": "cables",
+    "aliases": ["rope attachment", "tricep rope", "cable rope"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["triceps"]
+  },
+  {
+    "id": "lat_pulldown_bar",
+    "name": "Lat pulldown bar",
+    "category": "cables",
+    "aliases": ["lat bar", "wide grip bar", "pulldown bar"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["lats"]
+  },
+  {
+    "id": "straight_bar_attachment",
+    "name": "Straight bar attachment",
+    "category": "cables",
+    "aliases": ["short straight bar", "cable straight bar", "pushdown bar"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["triceps", "biceps"]
+  },
+  {
+    "id": "v_bar_handle",
+    "name": "V-bar handle",
+    "category": "cables",
+    "aliases": ["close grip handle", "double d handle", "v handle", "row handle", "triangle handle"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["lats", "upper_back"]
+  },
+  {
+    "id": "d_handles",
+    "name": "D-handles",
+    "category": "cables",
+    "aliases": ["single handle", "stirrup handle", "cable handle", "d handle"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "ankle_strap",
+    "name": "Ankle strap",
+    "category": "cables",
+    "aliases": ["ankle cuff", "ankle attachment", "cable ankle strap"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["glutes", "abductors", "adductors"]
+  },
+  {
+    "id": "treadmill",
+    "name": "Treadmill",
+    "category": "cardio",
+    "aliases": ["running machine", "motorised treadmill", "tread"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "curved_treadmill",
+    "name": "Curved treadmill",
+    "category": "cardio",
+    "aliases": ["manual treadmill", "self powered treadmill", "air runner", "curve treadmill"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "elliptical",
+    "name": "Elliptical trainer",
+    "category": "cardio",
+    "aliases": ["elliptical", "cross trainer", "elliptical machine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "upright_bike",
+    "name": "Upright exercise bike",
+    "category": "cardio",
+    "aliases": ["exercise bike", "stationary bike", "upright bike", "exercise cycle"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "recumbent_bike",
+    "name": "Recumbent bike",
+    "category": "cardio",
+    "aliases": ["recumbent exercise bike", "recumbent cycle"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "spin_bike",
+    "name": "Spin bike",
+    "category": "cardio",
+    "aliases": ["indoor cycle", "spinning bike", "studio bike", "indoor cycling bike"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "air_bike",
+    "name": "Air bike",
+    "category": "cardio",
+    "aliases": ["assault bike", "fan bike", "airdyne", "echo bike"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio", "full_body"]
+  },
+  {
+    "id": "rowing_machine",
+    "name": "Rowing machine",
+    "category": "cardio",
+    "aliases": ["rower", "rowing erg", "erg", "indoor rower"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio", "full_body"]
+  },
+  {
+    "id": "ski_erg",
+    "name": "Ski erg",
+    "category": "cardio",
+    "aliases": ["skierg", "ski machine", "ski trainer"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio", "full_body"]
+  },
+  {
+    "id": "stair_climber",
+    "name": "Stair climber",
+    "category": "cardio",
+    "aliases": ["stairmaster", "step mill", "stepmill", "stair machine", "stair mill"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "stepper",
+    "name": "Stepper",
+    "category": "cardio",
+    "aliases": ["stair stepper", "step machine", "pedal stepper"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio"]
+  },
+  {
+    "id": "vertical_climber",
+    "name": "Vertical climber",
+    "category": "cardio",
+    "aliases": ["versaclimber", "climber machine", "climbing machine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio", "full_body"]
+  },
+  {
+    "id": "upper_body_ergometer",
+    "name": "Upper body ergometer",
+    "category": "cardio",
+    "aliases": ["ube", "arm bike", "hand cycle", "arm ergometer"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["cardio", "shoulders"]
+  },
+  {
+    "id": "sled",
+    "name": "Sled",
+    "category": "specialty",
+    "aliases": ["prowler", "push sled", "pull sled", "weight sled", "drag sled"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "battle_ropes",
+    "name": "Battle ropes",
+    "category": "specialty",
+    "aliases": ["battle rope", "conditioning ropes", "battling ropes"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body", "cardio"]
+  },
+  {
+    "id": "flip_tire",
+    "name": "Tractor tyre",
+    "category": "specialty",
+    "aliases": ["tire", "tyre", "tractor tire", "tire flip", "tyre flip", "flipping tyre"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "atlas_stones",
+    "name": "Atlas stones",
+    "category": "specialty",
+    "aliases": ["atlas stone", "strongman stones", "lifting stones"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "yoke",
+    "name": "Yoke",
+    "category": "specialty",
+    "aliases": ["strongman yoke", "yoke carry", "super yoke"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "farmers_walk_handles",
+    "name": "Farmer's walk handles",
+    "category": "specialty",
+    "aliases": ["farmers handles", "farmer carry handles", "farmers walk bars"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["forearms", "traps", "full_body"]
+  },
+  {
+    "id": "log_bar",
+    "name": "Log bar",
+    "category": "specialty",
+    "aliases": ["strongman log", "log press", "log"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["shoulders", "triceps"]
+  },
+  {
+    "id": "sandbags",
+    "name": "Sandbags",
+    "category": "specialty",
+    "aliases": ["sandbag", "strongman sandbag", "power bag"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "plyo_boxes",
+    "name": "Plyo boxes",
+    "category": "specialty",
+    "aliases": ["plyo box", "jump box", "box jump box", "plyometric box"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["quads", "glutes", "calves"]
+  },
+  {
+    "id": "slam_balls",
+    "name": "Slam balls",
+    "category": "specialty",
+    "aliases": ["slam ball", "dead ball", "dead balls"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "wall_balls",
+    "name": "Wall balls",
+    "category": "specialty",
+    "aliases": ["wall ball", "soft medicine ball", "wall ball target"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "medicine_balls",
+    "name": "Medicine balls",
+    "category": "specialty",
+    "aliases": ["medicine ball", "med ball", "med balls"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "climbing_rope",
+    "name": "Climbing rope",
+    "category": "specialty",
+    "aliases": ["rope climb", "gym rope"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["lats", "biceps", "forearms"]
+  },
+  {
+    "id": "gymnastic_rings",
+    "name": "Gymnastic rings",
+    "category": "specialty",
+    "aliases": ["rings", "gym rings", "olympic rings"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "suspension_trainer",
+    "name": "Suspension trainer",
+    "category": "specialty",
+    "aliases": ["trx", "suspension straps", "suspension system"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "functional_rig",
+    "name": "Functional rig",
+    "category": "specialty",
+    "aliases": ["crossfit rig", "pull up rig", "rig", "monkey bars", "functional training rig"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body"]
+  },
+  {
+    "id": "parallettes",
+    "name": "Parallettes",
+    "category": "specialty",
+    "aliases": ["parallette bars", "mini parallel bars", "p-bars"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["chest", "triceps", "shoulders", "abs"]
+  },
+  {
+    "id": "stall_bars",
+    "name": "Stall bars",
+    "category": "specialty",
+    "aliases": ["wall bars", "swedish ladder", "swedish bars"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["abs", "hip_flexors", "lats"]
+  },
+  {
+    "id": "ghd",
+    "name": "Glute-ham developer",
+    "category": "specialty",
+    "aliases": ["ghd", "glute ham raise", "ghr"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["hamstrings", "glutes", "lower_back", "abs"]
+  },
+  {
+    "id": "reverse_hyper",
+    "name": "Reverse hyper",
+    "category": "specialty",
+    "aliases": ["reverse hyperextension", "reverse hyper machine"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["glutes", "hamstrings", "lower_back"]
+  },
+  {
+    "id": "nordic_bench",
+    "name": "Nordic curl bench",
+    "category": "specialty",
+    "aliases": ["nordic bench", "nordic hamstring curl", "nordic curl station"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["hamstrings"]
+  },
+  {
+    "id": "punching_bag",
+    "name": "Punching bag",
+    "category": "specialty",
+    "aliases": ["heavy bag", "boxing bag", "kick bag"],
+    "countable": true,
+    "attributes": [],
+    "muscle_groups": ["full_body", "cardio"]
+  },
+  {
+    "id": "resistance_bands",
+    "name": "Resistance bands",
+    "category": "accessories",
+    "aliases": ["bands", "loop bands", "power bands", "pull up bands"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "mini_bands",
+    "name": "Mini bands",
+    "category": "accessories",
+    "aliases": ["booty bands", "hip circle", "glute bands", "mini loop bands"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "lifting_chains",
+    "name": "Lifting chains",
+    "category": "accessories",
+    "aliases": ["chains", "barbell chains"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "dip_belt",
+    "name": "Dip belt",
+    "category": "accessories",
+    "aliases": ["dipping belt", "weighted dip belt", "chain belt"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "lifting_belts",
+    "name": "Lifting belts",
+    "category": "accessories",
+    "aliases": ["weightlifting belt", "lever belt", "powerlifting belt"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "barbell_pad",
+    "name": "Barbell pad",
+    "category": "accessories",
+    "aliases": ["squat pad", "hip thrust pad", "bar pad"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "ab_wheel",
+    "name": "Ab wheel",
+    "category": "accessories",
+    "aliases": ["ab roller", "rollout wheel", "ab rollout wheel"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["abs"]
+  },
+  {
+    "id": "foam_rollers",
+    "name": "Foam rollers",
+    "category": "accessories",
+    "aliases": ["foam roller", "roller", "massage roller"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "exercise_mats",
+    "name": "Exercise mats",
+    "category": "accessories",
+    "aliases": ["yoga mat", "stretch mat", "floor mat", "mats"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "stability_balls",
+    "name": "Stability balls",
+    "category": "accessories",
+    "aliases": ["swiss ball", "exercise ball", "gym ball", "physio ball"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["abs"]
+  },
+  {
+    "id": "balance_trainer",
+    "name": "Balance trainer",
+    "category": "accessories",
+    "aliases": ["bosu", "bosu ball", "half ball", "balance dome"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "jump_ropes",
+    "name": "Jump ropes",
+    "category": "accessories",
+    "aliases": ["skipping rope", "speed rope", "jump rope"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": ["cardio", "calves"]
+  },
+  {
+    "id": "aerobic_steps",
+    "name": "Aerobic steps",
+    "category": "accessories",
+    "aliases": ["step platform", "aerobic step", "step board"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "agility_ladder",
+    "name": "Agility ladder",
+    "category": "accessories",
+    "aliases": ["speed ladder", "footwork ladder"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "weighted_vest",
+    "name": "Weighted vest",
+    "category": "accessories",
+    "aliases": ["weight vest", "weighted vests"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "tib_bar",
+    "name": "Tib bar",
+    "category": "accessories",
+    "aliases": ["tibialis bar", "tib trainer", "tibialis trainer"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "chalk",
+    "name": "Chalk",
+    "category": "accessories",
+    "aliases": ["chalk bowl", "chalk station", "liquid chalk", "lifting chalk"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "deadlift_jack",
+    "name": "Deadlift jack",
+    "category": "accessories",
+    "aliases": ["bar jack", "barbell jack"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "showers",
+    "name": "Showers",
+    "category": "facilities",
+    "aliases": ["shower", "shower room"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "lockers",
+    "name": "Lockers",
+    "category": "facilities",
+    "aliases": ["locker", "day lockers", "storage lockers"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "changing_rooms",
+    "name": "Changing rooms",
+    "category": "facilities",
+    "aliases": ["changing room", "locker room", "dressing room"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "sauna",
+    "name": "Sauna",
+    "category": "facilities",
+    "aliases": ["dry sauna", "infrared sauna"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "steam_room",
+    "name": "Steam room",
+    "category": "facilities",
+    "aliases": ["steam bath", "steam"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "swimming_pool",
+    "name": "Swimming pool",
+    "category": "facilities",
+    "aliases": ["pool", "lap pool"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "cold_plunge",
+    "name": "Cold plunge",
+    "category": "facilities",
+    "aliases": ["ice bath", "cold tub", "plunge pool"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "turf_area",
+    "name": "Turf area",
+    "category": "facilities",
+    "aliases": ["turf", "turf track", "sled track", "astro turf", "turf lane"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "indoor_track",
+    "name": "Indoor track",
+    "category": "facilities",
+    "aliases": ["running track", "sprint track"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "group_class_studio",
+    "name": "Group class studio",
+    "category": "facilities",
+    "aliases": ["group fitness studio", "aerobics studio", "group exercise room", "class studio"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "spin_studio",
+    "name": "Spin studio",
+    "category": "facilities",
+    "aliases": ["cycling studio", "spin room", "indoor cycling studio"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "yoga_studio",
+    "name": "Yoga studio",
+    "category": "facilities",
+    "aliases": ["mind body studio", "pilates studio", "yoga room"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "combat_area",
+    "name": "Combat sports area",
+    "category": "facilities",
+    "aliases": ["boxing ring", "mma mats", "martial arts area", "boxing area"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "stretching_area",
+    "name": "Stretching area",
+    "category": "facilities",
+    "aliases": ["mobility area", "stretch zone", "stretching zone"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "parking",
+    "name": "Parking",
+    "category": "facilities",
+    "aliases": ["car park", "bike parking", "parking lot"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "air_conditioning",
+    "name": "Air conditioning",
+    "category": "facilities",
+    "aliases": ["ac", "air con", "air conditioned"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "drinking_water",
+    "name": "Drinking water",
+    "category": "facilities",
+    "aliases": ["water fountain", "water dispenser", "water cooler"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "cafe",
+    "name": "Cafe or juice bar",
+    "category": "facilities",
+    "aliases": ["juice bar", "protein bar", "smoothie bar", "shake bar"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "towel_service",
+    "name": "Towel service",
+    "category": "facilities",
+    "aliases": ["towels", "towel hire"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "personal_training",
+    "name": "Personal training",
+    "category": "facilities",
+    "aliases": ["pt", "personal trainer", "personal trainers"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "womens_only_area",
+    "name": "Women-only area",
+    "category": "facilities",
+    "aliases": ["ladies section", "womens gym", "ladies only area"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  },
+  {
+    "id": "wheelchair_access",
+    "name": "Wheelchair access",
+    "category": "facilities",
+    "aliases": ["step free access", "accessible entrance", "wheelchair accessible"],
+    "countable": false,
+    "attributes": [],
+    "muscle_groups": []
+  }
+]

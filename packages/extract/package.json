@@ -1,0 +1,7 @@
+{
+  "name": "@gymmd/extract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Prompt templates, batch runner, reconcile and schema. Built in M1."
+}

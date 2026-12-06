@@ -1,0 +1,22 @@
+{
+  "name": "gymmd",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @gymmd/web dev",
+    "build": "pnpm --filter @gymmd/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test",
+    "taxonomy:validate": "pnpm --filter @gymmd/taxonomy validate",
+    "db:up": "docker compose up -d db",
+    "db:generate": "pnpm --filter @gymmd/db generate"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^7.0.2"
+  }
+}

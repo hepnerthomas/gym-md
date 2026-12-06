@@ -1,0 +1,7 @@
+{
+  "name": "@gymmd/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extraction jobs, ffmpeg and merge. Built in M1."
+}

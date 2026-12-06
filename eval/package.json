@@ -1,0 +1,7 @@
+{
+  "name": "@gymmd/eval",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ground-truth gyms and the scoring script. Built in M4."
+}

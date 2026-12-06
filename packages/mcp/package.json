@@ -1,0 +1,7 @@
+{
+  "name": "@gymmd/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP tool definitions shared by the server and tests. Built in M2."
+}
