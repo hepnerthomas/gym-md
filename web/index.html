@@ -1,0 +1,21 @@
+<section class="hero"><div class="wrap hero-grid">
+  <div class="intro">
+    <h1>Your gym,<br>in <span>Markdown.</span></h1>
+    <p>Find your gym’s equipment list. Copy it into Claude, ChatGPT, or your workout planner and get a routine you can actually do there.</p>
+    <a class="hero-link" href="#directory">Browse the directory <span aria-hidden="true">↓</span></a>
+  </div>
+  $preview
+</div></section>
+
+<section class="directory wrap" id="directory" aria-labelledby="directory-title">
+  <div class="section-top">
+    <div><p class="eyebrow">Open directory</p><h2 id="directory-title">Gym files</h2></div>
+    <div class="search" data-search-box hidden>
+      <label for="filter">Find a gym</label>
+      <div class="search-control"><span aria-hidden="true">⌕</span><input id="filter" type="search" placeholder="Search by name or city" autocomplete="off"></div>
+    </div>
+  </div>
+  <p class="result-count" id="result-count" aria-live="polite">$count</p>
+  <ul class="listings">$rows</ul>
+  <div id="empty" class="empty" hidden>No matching gyms. Try another name or city, or <a href="$contribute">add a gym</a>.</div>
+</section>

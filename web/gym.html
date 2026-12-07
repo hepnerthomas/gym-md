@@ -1,0 +1,23 @@
+<div class="wrap detail">
+  <a class="back" href="$root">← All gyms</a>
+  <header class="detail-header">
+    <p class="eyebrow">Gym equipment file</p>
+    <h1>$name</h1>
+    <p class="address">$address</p>
+    <div class="actions">
+      <button class="primary" data-copy hidden>Copy Markdown</button>
+      <a class="secondary" href="GYM.md" download="GYM.md">Download .md <span aria-hidden="true">↓</span></a>
+      <a class="quiet" href="GYM.md">View raw file</a>
+    </div>
+    <p class="copy-status" aria-live="polite" id="copy-status"></p>
+  </header>
+  <div class="detail-grid">
+    <section class="inventory"><h2>Equipment</h2><ul>$items</ul></section>
+    <aside class="file-info"><p class="eyebrow">File details</p>
+      <h3>Last checked</h3><p><time datetime="$date">$pretty_date</time></p>
+      <h3>Sources</h3><ul>$sources</ul>
+      <a class="edit" href="$edit">Suggest an edit ↗</a>
+    </aside>
+  </div>
+  <template id="markdown">$raw</template>
+</div>

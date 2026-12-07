@@ -1,0 +1,52 @@
+name: Add or update a gym
+description: Share equipment for one gym location, or correct an existing list.
+body:
+  - type: input
+    id: gym
+    attributes:
+      label: Gym and branch name
+      placeholder: Fitness First — The Strand
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Public address
+      description: Include the street, city and country so people can find the right branch.
+      placeholder: 6 Bedford Street, Covent Garden, London WC2E 9HD, United Kingdom
+    validations:
+      required: true
+
+  - type: textarea
+    id: equipment
+    attributes:
+      label: Equipment or correction
+      description: Give one item per line. Include counts or weight ranges with units when known. For a correction, say which item or detail changed.
+      placeholder: |
+        Dumbbells (3–60 kg)
+        Sleds (2)
+    validations:
+      required: true
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: How did you check?
+      description: Link to the gym’s equipment list for this branch. If you visited, identify the items you saw in person and link to the gym’s location page.
+      placeholder: https://www.fitnessfirst.co.uk/find-a-gym/london-the-strand
+    validations:
+      required: true
+
+  - type: input
+    id: last-checked
+    attributes:
+      label: Date checked
+      description: When did you read the source or visit the gym?
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: Original contributions to the inventory are shared under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Use your own words and credit your sources.
