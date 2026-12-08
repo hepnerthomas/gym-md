@@ -5,9 +5,10 @@ if (search) {
   const listings = [...document.querySelectorAll('[data-search]')];
   const summary = document.querySelector('#result-count');
   const empty = document.querySelector('#empty');
-  const fold = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fold = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[-–—]+/g, ' ');
   const update = () => {
-    const terms = fold(search.value.trim()).split(/\s+/).filter(Boolean);
+    const terms = search.value.trim().split(/\s+/).map(fold).filter(Boolean);
     let matches = 0;
     for (const listing of listings) {
       const text = fold(listing.dataset.search);

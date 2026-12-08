@@ -1,5 +1,6 @@
-name: Add or update a gym
-description: Share equipment for one gym location, or correct an existing list.
+name: Add a gym
+description: Share equipment at a gym missing from the directory.
+title: "Add gym — "
 body:
   - type: input
     id: gym
@@ -8,45 +9,53 @@ body:
       placeholder: Fitness First — The Strand
     validations:
       required: true
-
   - type: input
-    id: location
+    id: city
     attributes:
-      label: Public address
-      description: Include the street, city and country so people can find the right branch.
-      placeholder: 6 Bedford Street, Covent Garden, London WC2E 9HD, United Kingdom
+      label: City and two-letter country code
+      placeholder: London, GB
     validations:
       required: true
-
+  - type: input
+    id: address
+    attributes:
+      label: Public street address
+      description: Include the region or postal code if available. We add the city and country from the previous field.
+      placeholder: 6 Bedford Street, Covent Garden, WC2E 9HD
+    validations:
+      required: true
   - type: textarea
     id: equipment
     attributes:
-      label: Equipment or correction
-      description: Give one item per line. Include counts or weight ranges with units when known. For a correction, say which item or detail changed.
+      label: Equipment observed
+      description: List one item per line. Include counts, units or weight ranges if known. A partial list is welcome.
       placeholder: |
         Dumbbells (3–60 kg)
         Sleds (2)
     validations:
       required: true
-
-  - type: textarea
-    id: sources
-    attributes:
-      label: How did you check?
-      description: Link to the gym’s equipment list for this branch. If you visited, identify the items you saw in person and link to the gym’s location page.
-      placeholder: https://www.fitnessfirst.co.uk/find-a-gym/london-the-strand
-    validations:
-      required: true
-
   - type: input
-    id: last-checked
+    id: date
     attributes:
-      label: Date checked
-      description: When did you read the source or visit the gym?
+      label: Observation date
+      description: When did you check the source or visit this branch? Use YYYY-MM-DD.
       placeholder: YYYY-MM-DD
     validations:
       required: true
-
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source links
+      description: Paste one public HTTPS link per line. If you visited in person, use the gym’s branch page.
+      placeholder: https://www.fitnessfirst.co.uk/find-a-gym/london-the-strand
+    validations:
+      required: true
+  - type: textarea
+    id: photos
+    attributes:
+      label: Equipment photos
+      description: Drag in photos you can share or paste public HTTPS links, one per line. Add a descriptive caption as the link or image text. By default the observation date is used. To give a separate date or credit, use the optional format shown below. Share photos of equipment without identifiable people.
+      placeholder: '2026-12-07 | [Dumbbell rack](https://example.org/weights.jpg) | Photo by Alex'
   - type: markdown
     attributes:
-      value: Original contributions to the inventory are shared under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Use your own words and credit your sources.
+      value: Submit the form to prepare the change. A maintainer opens the pull request for review. Original inventory facts are shared under CC0. Photos stay at the linked source and retain their original rights.

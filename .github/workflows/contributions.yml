@@ -1,0 +1,27 @@
+name: Prepare a gym contribution
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+concurrency:
+  group: gym-form-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+      - name: Prepare the branch and post the review link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_contribution.py

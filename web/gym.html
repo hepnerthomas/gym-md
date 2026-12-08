@@ -7,16 +7,20 @@
     <div class="actions">
       <button class="primary" data-copy hidden>Copy Markdown</button>
       <a class="secondary" href="GYM.md" download="GYM.md">Download .md <span aria-hidden="true">↓</span></a>
-      <a class="quiet" href="GYM.md">View raw file</a>
+      <a class="secondary" href="$update">Update this gym <span aria-hidden="true">↗</span></a>
+      <a class="quiet" href="$edit">Edit GYM.md on GitHub <span aria-hidden="true">↗</span></a>
     </div>
     <p class="copy-status" aria-live="polite" id="copy-status"></p>
   </header>
   <div class="detail-grid">
-    <section class="inventory"><h2>Equipment</h2><ul>$items</ul></section>
+    <div class="gym-record">
+      <section class="inventory"><h2>Equipment</h2><ul>$items</ul></section>
+      $photos
+    </div>
     <aside class="file-info"><p class="eyebrow">File details</p>
-      <h3>Last checked</h3><p><time datetime="$date">$pretty_date</time></p>
+      <h3>Equipment last checked</h3><p><time datetime="$date">$pretty_date</time></p>
       <h3>Sources</h3><ul>$sources</ul>
-      <a class="edit" href="$edit">Suggest an edit ↗</a>
+      <a class="edit" href="GYM.md">View raw file</a>
     </aside>
   </div>
   <template id="markdown">$raw</template>

@@ -1,31 +1,33 @@
 # GYM.md
 
-Find the equipment at a specific gym and give the list to your workout planner. Each location has a plain-text `GYM.md` file with equipment, sources, and the date someone last checked them.
+Find out what equipment a gym actually has, then give its Markdown file to your workout planner. Each location has its own `GYM.md` with a public address, equipment, sources, and a last-checked date. A partial inventory is welcome.
 
-[Browse the gym directory](https://gym-md.tech). Srijith Padmesh suggested that gyms publish their equipment lists in Markdown so he could give the file to Claude when planning a workout. [Read Srijith’s original post](https://x.com/Srijith_Padmesh/status/2129173565543231856).
+Srijith Padmesh proposed a simple way for people to tell Claude which equipment is available when planning a workout. [Read Srijith’s original post](https://x.com/Srijith_Padmesh/status/2129173565543231856).
 
 ## Try a gym file
-
-Open the file for your location, copy its contents into your chat, and ask something like “I have 35 minutes at this gym. Using the equipment listed below, suggest a full-body workout.” A missing item means the directory has no information about it.
 
 - [Ironside Training — Southeast Portland, United States](gyms/us/portland/ironside-southeast-portland/GYM.md)
 - [Fitness First — The Strand, London, United Kingdom](gyms/gb/london/fitness-first-the-strand/GYM.md)
 
-## Add your gym
+Copy a file into your chat and try “I have 35 minutes at this gym. Suggest a full-body workout using the equipment listed here.” An unlisted item means nobody has documented it yet.
 
-[Share your gym’s equipment](https://github.com/hepnerthomas/gym-md/issues/new?template=add-gym.yml) with its location and a source. A partial list is welcome. To contribute a file or update an existing entry, follow the [contribution guide](CONTRIBUTING.md).
+## Contribute
 
-## Run the directory locally
+**People.** Sign in to GitHub and fill out [Add a gym](https://github.com/hepnerthomas/gym-md/issues/new?template=add-gym.yml) or [Update a gym](https://github.com/hepnerthomas/gym-md/issues/new?template=update-gym.yml). You can attach a new equipment photo on its own. Submitting the form is your last step. The project replies on your issue with the proposed file and a link a maintainer can use to open the pull request. If you want to submit a PR under your own name, use the GitHub web editor or a fork.
 
-Run these commands from the repository root.
+**Agents and Git users.** Add or edit a `GYM.md` file in a fork and open a pull request against `master`. The [contribution guide](CONTRIBUTING.md) documents paths, evidence, photo updates, and validation. The site builds from the reviewed Markdown files.
+
+## Local preview
+
+From the repository root, run:
 
 ```sh
 python3 scripts/build.py
-python3 -m http.server 8000 --directory dist
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local directory](http://localhost:8000). Edit files under `gyms/` and rerun the build to see updates.
+Open [the local directory](http://127.0.0.1:8000). Rerun the build after changing a gym file.
 
 ## Reuse
 
-The site code uses the [MIT License](LICENSE). Original inventory contributions and the blank template are offered under [CC0 1.0](gyms/LICENSE). The linked sources retain their own terms.
+The site code uses the [MIT License](LICENSE). Original inventory contributions and the blank template are offered under [CC0 1.0](gyms/LICENSE). Linked sources and photos retain their own terms.

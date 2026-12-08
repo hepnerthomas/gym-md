@@ -1,0 +1,44 @@
+name: Update a gym
+description: Correct equipment, add items, or share a photo of an existing gym.
+title: "Update gym — "
+body:
+  - type: input
+    id: path
+    attributes:
+      label: Gym record
+      description: Paste the gym’s directory page address or the path to its GYM.md file.
+      placeholder: gyms/gb/london/fitness-first-the-strand/GYM.md
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Observation date
+      description: When did you check the source, visit the gym or take the photo? Use YYYY-MM-DD.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: textarea
+    id: additions
+    attributes:
+      label: Equipment to add
+      description: One item per line. For a correction, put the replacement here and the old item in the next field. Leave both equipment fields empty for photos or sources only.
+  - type: textarea
+    id: removals
+    attributes:
+      label: Equipment to remove
+      description: Copy each item exactly as it currently appears. All other equipment stays in the record.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source links
+      description: Paste one public HTTPS link per line. Support inventory changes with a source or photo. If you visited, the branch’s own location page is fine.
+  - type: textarea
+    id: photos
+    attributes:
+      label: Equipment photos
+      description: Drag in photos you can share or paste public HTTPS links, one per line. Use link or image text for captions. Each photo uses the observation date unless you provide its own, as shown below. Share photos of equipment without identifiable people.
+      placeholder: '2026-12-07 | [New rowing machine](https://example.org/rower.jpg) | Photo by Alex'
+  - type: markdown
+    attributes:
+      value: A proposed update goes to a maintainer for review. Original inventory facts are shared under CC0. Photos stay at the linked source and retain their original rights.

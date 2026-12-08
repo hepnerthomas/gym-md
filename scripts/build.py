@@ -10,13 +10,21 @@ from datetime import date
 from pathlib import Path
 from string import Template
 from typing import List, Tuple
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 DEFAULT_REPO = "https://github.com/hepnerthomas/gym-md"
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-SOURCE = re.compile(r"- \[(.+?)\]\((https?://\S+)\)")
+LINK = re.compile(r"\[([^\[\]]+)\]\(([^\s<>]+)\)")
+
+
+@dataclass
+class Photo:
+    taken: date
+    caption: str
+    url: str
+    credit: str
 
 
 @dataclass
@@ -26,41 +34,89 @@ class Gym:
     address: str
     equipment: List[str]
     sources: List[Tuple[str, str]]
+    photos: List[Photo]
     checked: date
     raw: str
 
 
-def read_gym(file):
-    path = file.relative_to(ROOT)
+def record_date(value):
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("dates must use YYYY-MM-DD")
+    return date.fromisoformat(value)
+
+
+def validate_url(url):
+    parts = urlsplit(url)
+    if (
+        parts.scheme not in ("http", "https")
+        or not parts.hostname
+        or parts.username is not None
+        or "\\" in url
+        or any(char.isspace() or ord(char) < 32 for char in url)
+    ):
+        raise ValueError("links must be absolute HTTP(S) URLs without credentials")
+    if parts.port == 0:
+        raise ValueError("invalid URL port")
+
+
+def web_link(value):
+    match = LINK.fullmatch(value)
+    if not match or not match[1].strip():
+        raise ValueError("expected [link text](https://example.com/path)")
+    label, url = match.groups()
+    validate_url(url)
+    return label, url
+
+
+def parse_gym(path, raw):
     components = path.parts[1:-1]
-    if len(components) != 3 or not re.fullmatch(r"[a-z]{2}", components[0]) or not all(
-        SLUG.fullmatch(part) for part in components
+    if (
+        len(components) != 3
+        or path.parts[0] != "gyms"
+        or path.name != "GYM.md"
+        or not re.fullmatch(r"[a-z]{2}", components[0])
+        or not all(SLUG.fullmatch(part) for part in components)
     ):
         raise ValueError("expected gyms/<country>/<city>/<location>/GYM.md")
 
-    raw = file.read_text(encoding="utf-8")
     lines = [line.strip() for line in raw.splitlines() if line.strip()]
     if len(lines) < 3 or not lines[0].startswith("# ") or lines[1].startswith("#"):
         raise ValueError("start with the gym heading and public address")
     items = []
     sources = []
+    photos = []
     checked = None
     section = None
     for line in lines[2:]:
         if line.startswith("## "):
             section = line[3:].casefold()
+            if section not in ("equipment", "sources", "photos"):
+                raise ValueError(f"unknown section: {line}")
+        elif line.startswith("Last checked: "):
+            if checked is not None:
+                raise ValueError("include only one inventory check date")
+            checked = record_date(line[len("Last checked: "):])
         elif section == "equipment" and line.startswith("- "):
             items.append(line[2:])
         elif section == "sources" and line.startswith("- "):
-            match = SOURCE.fullmatch(line)
-            if not match or not urlsplit(match[2]).hostname:
-                raise ValueError("each source needs a Markdown link to an HTTP(S) URL")
-            sources.append((match[1], match[2]))
-        elif line.startswith("Last checked: "):
-            checked = date.fromisoformat(line[len("Last checked: "):])
+            sources.append(web_link(line[2:]))
+        elif section == "photos" and line.startswith("- "):
+            fields = [field.strip() for field in line[2:].split(" | ")]
+            if len(fields) not in (2, 3) or not all(fields):
+                raise ValueError("use YYYY-MM-DD | [caption](photo URL) with an optional | credit")
+            caption, url = web_link(fields[1])
+            photos.append(Photo(record_date(fields[0]), caption, url, fields[2] if len(fields) == 3 else ""))
+        else:
+            raise ValueError(f"unexpected line: {line}")
     if not items or not sources or not checked:
         raise ValueError("provide equipment, at least one linked source and a last-checked date")
-    return Gym(path, lines[0][2:], lines[1], items, sources, checked, raw)
+    return Gym(path, lines[0][2:], lines[1], items, sources, photos, checked, raw)
+
+
+def read_gym(file):
+    if file.resolve() != file:
+        raise ValueError("gym records must be regular files inside the directory")
+    return parse_gym(file.relative_to(ROOT), file.read_text(encoding="utf-8"))
 
 
 def template(filename, **fields):
@@ -78,12 +134,23 @@ def page(content, title, description, root, repo):
 
 def gym_page(gym, repo):
     esc = html.escape
+    photos = []
+    for photo in sorted(gym.photos, key=lambda entry: entry.taken, reverse=True):
+        day = photo.taken.isoformat()
+        credit = f" · {esc(photo.credit)}" if photo.credit else ""
+        photos.append(
+            f'<li><a href="{esc(photo.url)}">{esc(photo.caption)}</a>'
+            f'<span class="photo-info"><time datetime="{day}">{day}</time>{credit}</span></li>'
+        )
+    update = repo + "/issues/new?" + urlencode({"template": "update-gym.yml", "path": gym.path.as_posix()})
     details = template(
         "gym.html", root="../../../../", name=esc(gym.name), address=esc(gym.address),
         items="".join("<li>" + esc(item) + "</li>" for item in gym.equipment),
         sources="".join(f'<li><a href="{esc(url)}">{esc(label)}</a></li>' for label, url in gym.sources),
         date=gym.checked.isoformat(), pretty_date=gym.checked.strftime("%B %d, %Y").replace(" 0", " "),
-        edit=esc(f"{repo}/edit/master/{gym.path.as_posix()}"), raw=esc(gym.raw),
+        photos=('<section class="photos"><h2>Photos</h2><ul>' + "".join(photos) + "</ul></section>"
+                if photos else ""),
+        update=esc(update), edit=esc(f"{repo}/edit/master/{gym.path.as_posix()}"), raw=esc(gym.raw),
     )
     return page(details, gym.name + " | GYM.md", gym.address, "../../../../", repo)
 
@@ -93,7 +160,7 @@ def home_page(gyms, repo):
     rows = []
     for gym in gyms:
         location = gym.path.parent.as_posix() + "/"
-        search_text = " ".join([gym.name, gym.address, *gym.path.parts[1:-1]]).replace("-", " ")
+        search_text = " ".join([gym.name, gym.address, *gym.path.parts[1:-1], *gym.equipment])
         rows.append(
             f'<li data-search="{esc(search_text)}"><a class="row-link" href="{esc(location)}">'
             f'<span><strong class="gym-name">{esc(gym.name)}</strong><span class="city">{esc(gym.address)}</span></span>'
@@ -117,6 +184,7 @@ def home_page(gyms, repo):
 
 
 def build(repo):
+    validate_url(repo)
     gyms = []
     for file in sorted((ROOT / "gyms").rglob("GYM.md")):
         try:
