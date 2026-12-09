@@ -1,7 +1,7 @@
 /**
  * GymMD data model. Field names follow the "Data model" section of
- * GymMD-PRD.md. Six additions go beyond the fields that section lists; each
- * stores behaviour the PRD describes elsewhere and is marked "Addition" below.
+ * GymMD-PRD.md. Additions beyond the fields that section lists are marked
+ * "Addition" below; each stores behaviour the product needs.
  *
  * `equipment_id` columns hold ids from packages/taxonomy/equipment.json. The
  * taxonomy is a checked-in file, not a table, so there is no foreign key.
@@ -96,10 +96,13 @@ export const gyms = pgTable(
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     address: text('address').notNull(),
-    lat: doublePrecision('lat').notNull(),
-    lng: doublePrecision('lng').notNull(),
+    /** Null when the gym's Maps link carried no coordinates and nothing has geocoded it yet. */
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
     /** Google place id. Null for gyms added with a manual address. */
     placeId: text('place_id'),
+    /** Addition: the Google Maps link a contributor pasted; identifies the gym for people. */
+    mapsUrl: text('maps_url'),
     city: text('city').notNull(),
     hoursJson: jsonb('hours_json').$type<HoursJson>(),
     /** Addition: free text from the newest submission that gave one; shown in gym.md. */

@@ -11,8 +11,9 @@
     "generate": "drizzle-kit generate",
     "migrate": "node --env-file-if-exists=../../.env src/migrate.ts",
     "seed": "node --env-file-if-exists=../../.env src/seed.ts",
-    "test": "node --test src/*.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "test": "node --env-file-if-exists=../../.env --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "export-files": "node --env-file-if-exists=../../.env src/export-files.ts"
   },
   "dependencies": {
     "@gymmd/taxonomy": "workspace:*",

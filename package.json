@@ -15,7 +15,8 @@
     "db:up": "docker compose up -d db",
     "db:generate": "pnpm --filter @gymmd/db generate",
     "db:migrate": "pnpm --filter @gymmd/db migrate",
-    "db:seed": "pnpm --filter @gymmd/db seed"
+    "db:seed": "pnpm --filter @gymmd/db seed",
+    "gyms:export": "pnpm --filter @gymmd/db export-files"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

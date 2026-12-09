@@ -15,7 +15,7 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'id', 'slug', 'name', 'address', 'lat', 'lng', 'place_id', 'city', 'hours_json',
       'freshness', 'search_doc', 'created_at', 'verification',
-      'peak_times',
+      'peak_times', 'maps_url',
     ],
   ],
   [
