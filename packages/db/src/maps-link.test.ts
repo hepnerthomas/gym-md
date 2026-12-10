@@ -68,6 +68,29 @@ test('resolveMapsLink follows a share link to its coordinates', async () => {
   assert.deepEqual(requested, ['https://maps.app.goo.gl/AbCdEf123']);
 });
 
+test('resolveMapsLink follows a share.google link through to the place name', async () => {
+  const link = parseMapsLink('https://share.google/AbCdEf123');
+  assert.ok(link);
+  assert.equal(link.short, true);
+  const requested: string[] = [];
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    requested.push(url);
+    assert.equal(init?.method, 'GET');
+    const location = url.startsWith('https://share.google/')
+      ? 'https://www.google.com/share.google?q=AbCdEf123'
+      : 'https://www.google.com/search?cs=1&kgmid=/g/11abc&q=Some+Gym+Koramangala&source=sh/x';
+    return new Response(null, { status: 302, headers: { location } });
+  }) as typeof fetch;
+  const resolved = await resolveMapsLink(link, fakeFetch);
+  assert.equal(resolved.placeName, 'Some Gym Koramangala');
+  assert.equal(resolved.lat, null);
+  assert.equal(resolved.url, 'https://share.google/AbCdEf123');
+  assert.equal(requested.length, 2);
+  // An ordinary search link is not a place link.
+  assert.equal(parseMapsLink('https://www.google.com/search?q=gyms+near+me'), null);
+});
+
 test('resolveMapsLink never follows a redirect off Google Maps and survives failures', async () => {
   const link = parseMapsLink('https://maps.app.goo.gl/AbCdEf123');
   assert.ok(link);

@@ -6,7 +6,7 @@
 export interface MapsLink {
   /** The link, trimmed and normalised to https. */
   url: string;
-  /** True for share links (maps.app.goo.gl, goo.gl/maps) that only redirect. */
+  /** True for share links (maps.app.goo.gl, goo.gl/maps, share.google) that only redirect. */
   short: boolean;
   /** Coordinates, when the link carries them. */
   lat: number | null;
@@ -19,10 +19,13 @@ const GOOGLE_HOST = /^(www\.|maps\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/;
 
 function classify(url: URL): 'short' | 'full' | null {
   const host = url.hostname.toLowerCase();
-  if (host === 'maps.app.goo.gl') return 'short';
+  if (host === 'maps.app.goo.gl' || host === 'share.google') return 'short';
   if (host === 'goo.gl' && url.pathname.startsWith('/maps')) return 'short';
   if (GOOGLE_HOST.test(host)) {
     if (host.startsWith('maps.') || url.pathname.startsWith('/maps')) return 'full';
+    // The Google app's Share button: share.google hops through here to a place's search page.
+    if (url.pathname === '/share.google') return 'short';
+    if (url.pathname === '/search' && url.searchParams.has('kgmid') && url.searchParams.has('q')) return 'full';
   }
   return null;
 }
@@ -47,6 +50,11 @@ function coordinates(url: URL): { lat: number; lng: number } | null {
 }
 
 function placeName(url: URL): string | null {
+  // A place's search page carries its name as the query.
+  if (url.pathname === '/search') {
+    const query = (url.searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim();
+    return query.length >= 2 ? query.slice(0, 200) : null;
+  }
   const match = /\/maps\/place\/([^/@]+)/.exec(url.pathname);
   if (!match?.[1]) return null;
   try {
@@ -92,16 +100,18 @@ export async function resolveMapsLink(
   fetchImpl: typeof fetch = fetch,
   timeoutMs: number = 4000,
 ): Promise<MapsLink> {
-  if (!link.short || link.lat !== null) return link;
+  if (!link.short) return link;
   let current = link.url;
   let found = link;
   try {
     for (let hop = 0; hop < 3; hop++) {
+      // GET, because Google answers HEAD on some hops with a page instead of the redirect.
       const response = await fetchImpl(current, {
-        method: 'HEAD',
+        method: 'GET',
         redirect: 'manual',
         signal: AbortSignal.timeout(timeoutMs),
       });
+      await response.body?.cancel();
       const location = response.headers.get('location');
       if (!location) break;
       const next = parseMapsLink(new URL(location, current).toString());
@@ -112,7 +122,6 @@ export async function resolveMapsLink(
         lng: next.lng ?? found.lng,
         placeName: next.placeName ?? found.placeName,
       };
-      if (found.lat !== null && found.placeName !== null) return found;
       if (!next.short) break; // a full link redirects no further
       current = next.url;
     }
