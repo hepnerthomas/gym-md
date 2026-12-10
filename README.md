@@ -117,8 +117,10 @@ Every read is recorded in `extraction_runs` with its token counts and cost, and
 `PHOTO_READS_PER_DAY` (default 100) caps reads site-wide. `EXTRACTION_MODEL` picks the model
 (default `claude-opus-5-5`).
 
-Not yet tested against the real services: it is tested against stand-in servers that check the
-requests the site sends, so the first run with real keys should be watched.
+Tested so far: the Google half runs against the real Places API (a text search returns the place id
+and photo list, and the photo endpoint returns photo links with the key sent as a header). The
+Claude half is tested only against a stand-in server that checks the requests the site sends, so
+the first read with a real Anthropic key should be watched.
 
 ## Deploy
 
