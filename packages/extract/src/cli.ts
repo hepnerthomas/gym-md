@@ -26,6 +26,7 @@ for (const item of result.items) {
   const attributes = Object.keys(item.attributes).length > 0 ? ` ${JSON.stringify(item.attributes)}` : '';
   console.log(`${item.confidence.toFixed(2)}  ${getEquipment(item.equipmentId)?.name} x${item.count}${attributes}`);
 }
+for (const problem of result.problems) console.error(`Failed batch: ${problem}`);
 if (result.unknownItems.length > 0) console.log(`\nNot in the taxonomy: ${result.unknownItems.join('; ')}`);
 const { usage } = result;
 console.log(

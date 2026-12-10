@@ -90,6 +90,11 @@ export async function POST(request: Request) {
     return problem(503, 'The photos could not be read right now. Tick the list by hand.');
   }
   const { usage } = result;
+  for (const reason of result.problems) console.error(`[pretick] batch failed: ${reason}`);
+  // Nothing was read at all: say so, and do not count a run that cost nothing against the daily cap.
+  if (usage.framesFailed === usage.framesSent) {
+    return problem(503, 'The photos could not be read right now. Tick the list by hand.');
+  }
   await recordExtractionRun(db, usage, startedAt);
   console.log(
     `[pretick] ${source}: ${usage.framesSent} photos, ${usage.tokensIn} in, ${usage.tokensOut} out, $${usage.costUsd} (${usage.model})`,

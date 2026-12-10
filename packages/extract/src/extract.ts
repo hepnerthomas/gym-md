@@ -36,6 +36,8 @@ interface BatchOutcome {
   frames: FrameResult[] | null;
   tokensIn: number;
   tokensOut: number;
+  /** Set when the batch failed: what went wrong on the last attempt. */
+  problem?: string;
 }
 
 async function runBatch(
@@ -53,6 +55,7 @@ async function runBatch(
 
   let tokensIn = 0;
   let tokensOut = 0;
+  let problem = 'no answer';
   // One retry on an unusable answer, then the batch's frames count as failed.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -66,18 +69,26 @@ async function runBatch(
       const { usage } = response;
       tokensIn += usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
       tokensOut += usage.output_tokens;
-      if (response.stop_reason !== 'end_turn') continue; // refusal or a cut-off answer
+      if (response.stop_reason !== 'end_turn') {
+        problem = `the model stopped with "${response.stop_reason}"`; // refusal or a cut-off answer
+        continue;
+      }
       const text = response.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
       const frames = parseBatchResult(text, indexes);
       if (frames) return { frames, tokensIn, tokensOut };
+      problem = 'the answer was not in the expected format';
     } catch (error) {
       // A bad or missing key will not get better on retry, and the caller needs to know.
       if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
         throw error;
       }
+      const status = error instanceof Anthropic.APIError && error.status ? `HTTP ${error.status}: ` : '';
+      problem = `${status}${error instanceof Error ? error.message : String(error)}`.slice(0, 500);
+      // The request itself is wrong (or the account cannot pay): asking again changes nothing.
+      if (error instanceof Anthropic.BadRequestError) break;
     }
   }
-  return { frames: null, tokensIn, tokensOut };
+  return { frames: null, tokensIn, tokensOut, problem };
 }
 
 /** Frames in, a draft inventory out. Photos are only ever held in memory. */
@@ -96,15 +107,20 @@ export async function extractInventory(photos: Photo[], options: ExtractOptions)
   let framesFailed = 0;
   let tokensIn = 0;
   let tokensOut = 0;
+  const problems = new Set<string>();
   outcomes.forEach((outcome, i) => {
     tokensIn += outcome.tokensIn;
     tokensOut += outcome.tokensOut;
     if (outcome.frames) frames.push(...outcome.frames);
-    else framesFailed += batches[i]?.photos.length ?? 0;
+    else {
+      framesFailed += batches[i]?.photos.length ?? 0;
+      if (outcome.problem) problems.add(outcome.problem);
+    }
   });
 
   return {
     ...reconcile(frames),
+    problems: [...problems],
     usage: {
       model,
       promptVersion: PROMPT_VERSION,

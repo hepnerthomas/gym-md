@@ -139,6 +139,21 @@ test('a bad answer is retried once, then its frames are marked failed and the re
   assert.equal(attempts, 2);
   assert.equal(failed.usage.framesFailed, 3);
   assert.deepEqual(failed.items, []);
+  assert.deepEqual(failed.problems, ['the model stopped with "refusal"']);
+  assert.deepEqual(recovered.problems, []);
+});
+
+test('a request the API rejects is reported with its reason and not retried', async () => {
+  let calls = 0;
+  const create: CreateMessage = async () => {
+    calls++;
+    throw new Anthropic.BadRequestError(400, undefined, 'Your credit balance is too low', new Headers());
+  };
+  const result = await extractInventory(photos(9), { create });
+  assert.equal(calls, 2); // one per batch, no retries
+  assert.equal(result.usage.framesFailed, 9);
+  assert.equal(result.problems.length, 1);
+  assert.match(result.problems[0] ?? '', /^HTTP 400: .*credit balance is too low/);
 });
 
 test('a rejected API key stops the run instead of being swallowed', async () => {

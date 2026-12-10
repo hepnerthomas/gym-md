@@ -44,4 +44,6 @@ export interface ExtractionResult {
   items: DraftItem[];
   unknownItems: string[];
   usage: ExtractionUsage;
+  /** Why batches failed, one line per distinct cause. Empty when every frame was read. */
+  problems: string[];
 }
