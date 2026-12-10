@@ -117,10 +117,11 @@ Every read is recorded in `extraction_runs` with its token counts and cost, and
 `PHOTO_READS_PER_DAY` (default 100) caps reads site-wide. `EXTRACTION_MODEL` picks the model
 (default `claude-opus-5-5`).
 
-Tested so far: the Google half runs against the real Places API (a text search returns the place id
-and photo list, and the photo endpoint returns photo links with the key sent as a header). The
-Claude half is tested only against a stand-in server that checks the requests the site sends, so
-the first read with a real Anthropic key should be watched.
+Tested against the real services on 10 December 2026: a Places text search matched a gym, six of
+its public photos were loaded and read by `claude-opus-5-5` in 15 seconds for $0.11 (20,326 tokens
+in, 1,663 out), and 18 items came back at or above the ticking threshold. Nobody has compared that
+list with the gym itself, so its accuracy is unmeasured. Following a real `maps.app.goo.gl` share
+link, and the form's photo step in a browser, are still tested only against stand-in servers.
 
 ## Deploy
 
