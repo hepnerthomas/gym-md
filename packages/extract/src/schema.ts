@@ -60,7 +60,8 @@ function parseItem(raw: unknown): FrameItem | null {
   for (const def of item.attributes) {
     if (def.kind === 'range') {
       const { range_kg_min: min, range_kg_max: max } = raw;
-      if (typeof min === 'number' && typeof max === 'number') attributes[def.key] = { min, max };
+      // One readable label is not a range: "2.5 to 2.5 kg" would say the gym stops at 2.5.
+      if (typeof min === 'number' && typeof max === 'number' && min < max) attributes[def.key] = { min, max };
     } else if (typeof raw.type === 'string') {
       attributes[def.key] = raw.type;
     }

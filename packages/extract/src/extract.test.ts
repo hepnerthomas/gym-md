@@ -47,6 +47,7 @@ test('parseBatchResult folds attributes back and drops what the taxonomy does no
             item('hack_squat', { count: 2, type: 'plate_loaded', confidence: 1.7 }),
             item('leg_press', { type: 'wooden' }), // off-list type: attribute dropped
             item('treadmill', { count: 0, type: 'fast' }), // no attributes at all, count floor 1
+            item('kettlebells', { range_kg_min: 8, range_kg_max: 8 }), // one label read: not a range
             item('teleporter'),
           ],
           unknown_items: ['  blue sled thing ', ''],
@@ -59,7 +60,8 @@ test('parseBatchResult folds attributes back and drops what the taxonomy does no
   assert.ok(frames);
   assert.equal(frames.length, 2);
   const [first, second] = frames;
-  assert.deepEqual(first?.items.map((i) => i.equipmentId), ['dumbbells', 'hack_squat', 'leg_press', 'treadmill']);
+  assert.deepEqual(first?.items.map((i) => i.equipmentId), ['dumbbells', 'hack_squat', 'leg_press', 'treadmill', 'kettlebells']);
+  assert.deepEqual(first?.items[4]?.attributes, {});
   assert.deepEqual(first?.items[0]?.attributes, { range_kg: { min: 2.5, max: 50 } });
   assert.equal(first?.items[0]?.count, 1);
   assert.deepEqual(first?.items[1], { equipmentId: 'hack_squat', count: 2, attributes: { type: 'plate_loaded' }, confidence: 1, reason: 'seen' });

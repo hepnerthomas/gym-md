@@ -120,8 +120,10 @@ Every read is recorded in `extraction_runs` with its token counts and cost, and
 Tested against the real services on 10 December 2026: a Places text search matched a gym, six of
 its public photos were loaded and read by `claude-opus-5-5` in 15 seconds for $0.11 (20,326 tokens
 in, 1,663 out), and 18 items came back at or above the ticking threshold. Nobody has compared that
-list with the gym itself, so its accuracy is unmeasured. Following a real `maps.app.goo.gl` share
-link, and the form's photo step in a browser, are still tested only against stand-in servers.
+list with the gym itself, so its accuracy is unmeasured. A second run started from a real
+`maps.app.goo.gl` share link: ten photos, 24 seconds, $0.24, 8 items ticked, and eight machines the
+model could see but not name. Public photos give a short list, as expected. The form's photo step in a
+browser is still tested only against stand-in servers.
 
 ## Deploy
 
