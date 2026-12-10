@@ -11,7 +11,8 @@ import { renderGymMarkdown } from './export.ts';
 import { listGymSummaries } from './queries.ts';
 import { getGymRecord } from './record.ts';
 import { gymEquipment, gyms, submissionItems, submissions } from './schema.ts';
-import { checkInventory, submitMemberInventory, type InventoryItemInput } from './submit.ts';
+import { checkInventory, type InventoryItemInput } from './inventory.ts';
+import { submitMemberInventory } from './submit.ts';
 
 const item = (equipmentId: string, count = 1, attributes = {}): InventoryItemInput => ({
   equipmentId,

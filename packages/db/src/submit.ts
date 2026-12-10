@@ -3,7 +3,7 @@
  * gym record in one transaction, following the PRD's merge rules.
  */
 import { and, count, eq, gt, inArray } from 'drizzle-orm';
-import { checkAttributes, getEquipment, type Attributes } from '@gymmd/taxonomy';
+import { checkInventory, type InventoryItemInput } from './inventory.ts';
 import type { Db } from './client.ts';
 import { gymSlug } from './rules.ts';
 import {
@@ -16,17 +16,8 @@ import {
   type Verification,
 } from './schema.ts';
 
-export const MIN_ITEMS_PER_SUBMISSION = 3;
-export const MAX_COUNT = 200;
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 const rank = (level: Verification): number => VERIFICATION.indexOf(level);
-
-export interface InventoryItemInput {
-  equipmentId: string;
-  count: number;
-  attributes: Attributes;
-}
 
 interface SharedInput {
   items: InventoryItemInput[];
@@ -61,31 +52,6 @@ export type SubmitResult =
   | { ok: false; code: 'invalid'; problems: string[] }
   | { ok: false; code: 'exists'; slug: string }
   | { ok: false; code: 'not_found' };
-
-/** Checks a checklist against the taxonomy. Empty means valid. */
-export function checkInventory(items: InventoryItemInput[]): string[] {
-  const problems: string[] = [];
-  if (items.length < MIN_ITEMS_PER_SUBMISSION) {
-    problems.push(`Tick at least ${MIN_ITEMS_PER_SUBMISSION} pieces of equipment.`);
-  }
-  const seen = new Set<string>();
-  for (const item of items) {
-    const equipment = getEquipment(item.equipmentId);
-    if (!equipment) {
-      problems.push(`Unknown equipment "${item.equipmentId}".`);
-      continue;
-    }
-    if (seen.has(item.equipmentId)) problems.push(`${equipment.name} is listed twice.`);
-    seen.add(item.equipmentId);
-    if (!Number.isInteger(item.count) || item.count < 1 || item.count > MAX_COUNT) {
-      problems.push(`${equipment.name}: the count must be between 1 and ${MAX_COUNT}.`);
-    } else if (!equipment.countable && item.count !== 1) {
-      problems.push(`${equipment.name} does not take a count.`);
-    }
-    problems.push(...checkAttributes(item.equipmentId, item.attributes));
-  }
-  return problems;
-}
 
 /** Confirmed and in-flight submissions since a point in time, for the flood cap. */
 export async function countSubmissionsSince(db: Db, since: Date): Promise<number> {

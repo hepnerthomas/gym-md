@@ -50,6 +50,10 @@ The site is at http://localhost:3000, with three fictional sample gyms at http:/
 | `pnpm gyms:export` | Write every gym's `GYM.md` into `gyms/` |
 | `pnpm db:generate` | Generate a SQL migration from a change to `packages/db/src/schema.ts` |
 
+`pnpm preview:build` writes `preview/index.html`, a single-file clickable preview of the site that
+needs no database: it holds the three sample gyms in the browser and reuses the real form, styles
+and file renderer.
+
 `pnpm test` includes tests that write to the database in `DATABASE_URL` under a throwaway city and
 delete what they create. They are skipped when `DATABASE_URL` is not set.
 
