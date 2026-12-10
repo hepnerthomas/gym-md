@@ -122,8 +122,11 @@ its public photos were loaded and read by `claude-opus-5-5` in 15 seconds for $0
 in, 1,663 out), and 18 items came back at or above the ticking threshold. Nobody has compared that
 list with the gym itself, so its accuracy is unmeasured. A second run started from a real
 `maps.app.goo.gl` share link: ten photos, 24 seconds, $0.24, 8 items ticked, and eight machines the
-model could see but not name. Public photos give a short list, as expected. The form's photo step in a
-browser is still tested only against stand-in servers.
+model could see but not name. Public photos give a short list, as expected. The form's own "Read the Google
+Maps photos" button was then driven in a real browser with real keys: it answered in 27 seconds,
+ticked 8 items, and the gym published normally. Two reads of the same gym differed by one item, so
+the result is not perfectly repeatable. Uploading a contributor's own photos through the form is
+still tested only against a stand-in server.
 
 ## Deploy
 
