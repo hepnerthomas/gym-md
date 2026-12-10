@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { startTransition, useActionState, useMemo, useState, type FormEvent } from 'react';
+import { startTransition, useActionState, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   CATEGORIES,
   CATEGORY_LABELS,
@@ -10,7 +10,9 @@ import {
   type Category,
   type EquipmentItem,
 } from '@gymmd/taxonomy';
+import type { PhotoReading, PretickResponse } from '@/lib/photo-reading';
 import { publishGym, type AddGymState } from './actions';
+import { PhotoPanel } from './photo-panel';
 
 export interface Ticked {
   count: number;
@@ -22,17 +24,27 @@ interface Props {
   gym?: { slug: string; name: string; city: string; address: string };
   initial: Record<string, Ticked>;
   initialPeakTimes: string;
+  /** Which photo-reading options this site has keys for. Omitted where there are none. */
+  photoReading?: PhotoReading;
 }
+
+/** Below this the model only thinks it sees the item, so the box is left for the person. */
+const TICK_CONFIDENCE = 0.4;
 
 const INITIAL_STATE: AddGymState = { problems: [] };
 const DEFAULT_OPEN: Category[] = ['free_weights', 'racks_benches'];
 const words = (value: string): string => value.replaceAll('_', ' ');
 
-export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
+export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Props) {
   const [state, action, pending] = useActionState(publishGym, INITIAL_STATE);
   const [fields, setFields] = useState({ name: '', city: '', address: '', mapsLink: '', peakTimes: initialPeakTimes });
   const [ticked, setTicked] = useState<Record<string, Ticked>>(initial);
   const [filter, setFilter] = useState('');
+  // Boxes ticked by photo reading that the person has not touched yet.
+  const [suggested, setSuggested] = useState<Set<string>>(new Set());
+  const [placeId, setPlaceId] = useState('');
+  const tickedRef = useRef(ticked);
+  tickedRef.current = ticked;
   // Problems from the last attempt are hidden again as soon as the person changes something.
   const [answered, setAnswered] = useState<AddGymState>(INITIAL_STATE);
   const [open, setOpen] = useState<Set<Category>>(
@@ -64,7 +76,36 @@ export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
   const set = (key: keyof typeof fields) => (event: { target: { value: string } }) =>
     setFields((current) => ({ ...current, [key]: event.target.value }));
 
+  const touched = (id: string) =>
+    setSuggested((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+
+  /** Ticks what the photos showed, leaving alone anything the person already ticked. */
+  function applyPhotos(result: PretickResponse): number {
+    const next = { ...tickedRef.current };
+    const added: string[] = [];
+    for (const item of result.items) {
+      if (item.confidence < TICK_CONFIDENCE || next[item.equipmentId]) continue;
+      next[item.equipmentId] = { count: item.count, attributes: item.attributes };
+      added.push(item.equipmentId);
+    }
+    setTicked(next);
+    setSuggested((current) => new Set([...current, ...added]));
+    setOpen((current) => {
+      const categories = new Set(current);
+      for (const item of equipment) if (added.includes(item.id)) categories.add(item.category);
+      return categories;
+    });
+    if (result.placeId) setPlaceId(result.placeId);
+    return added.length;
+  }
+
   function toggle(item: EquipmentItem, on: boolean) {
+    touched(item.id);
     setTicked((current) => {
       const next = { ...current };
       if (on) next[item.id] = { count: 1, attributes: {} };
@@ -74,6 +115,7 @@ export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
   }
 
   function update(id: string, change: (value: Ticked) => Ticked) {
+    touched(id);
     setTicked((current) => (current[id] ? { ...current, [id]: change(current[id]) } : current));
   }
 
@@ -98,6 +140,7 @@ export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
     <form onSubmit={submit} onChange={() => setAnswered(state)} onClick={() => setAnswered(state)}>
       <input type="hidden" name="items" value={payload} />
       {gym && <input type="hidden" name="gym" value={gym.slug} />}
+      {placeId && <input type="hidden" name="placeId" value={placeId} />}
       <label className="trap" aria-hidden="true">
         Website
         <input type="text" name="website" tabIndex={-1} autoComplete="off" />
@@ -134,6 +177,14 @@ export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
             </label>
           </div>
         </section>
+      )}
+
+      {photoReading && (
+        <PhotoPanel
+          reading={photoReading}
+          maps={gym ? null : { name: fields.name, city: fields.city, mapsLink: fields.mapsLink }}
+          onResult={applyPhotos}
+        />
       )}
 
       <section className="form-section" aria-labelledby="floor-heading">
@@ -191,6 +242,7 @@ export function AddGymForm({ gym, initial, initialPeakTimes }: Props) {
                         onChange={(event) => toggle(item, event.target.checked)}
                       />
                       <span className="item-name">{item.name}</span>
+                      {value && suggested.has(item.id) && <span className="item-tag">from photos</span>}
                     </label>
                     {value && (item.countable || item.attributes.length > 0) && (
                       <div className="item-controls">

@@ -25,7 +25,7 @@ const alias = {
   setup(build) {
     build.onResolve({ filter: /^@repo\// }, (args) => ({ path: path.join(repo, args.path.slice('@repo/'.length)) }));
     build.onResolve({ filter: /^@gymmd\/taxonomy$/ }, () => ({ path: path.join(repo, 'packages/taxonomy/src/index.ts') }));
-    build.onResolve({ filter: /^@\/lib\/site$/ }, () => ({ path: path.join(repo, 'apps/web/lib/site.ts') }));
+    build.onResolve({ filter: /^@\/lib\// }, (args) => ({ path: path.join(repo, 'apps/web/lib', `${args.path.slice('@/lib/'.length)}.ts`) }));
     build.onResolve({ filter: /^next\/link$/ }, () => ({ path: path.join(here, 'stubs/link.tsx') }));
     build.onResolve({ filter: /^\.\/actions$/ }, () => ({ path: path.join(here, 'stubs/actions.ts') }));
     build.onResolve({ filter: /^\.\/schema\.ts$/ }, (args) =>

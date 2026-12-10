@@ -245,9 +245,8 @@ export const extractionRuns = pgTable(
   'extraction_runs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    submissionId: uuid('submission_id')
-      .notNull()
-      .references(() => submissions.id, { onDelete: 'cascade' }),
+    /** Null for a photo read that pre-ticked a form and was never tied to a submission. */
+    submissionId: uuid('submission_id').references(() => submissions.id, { onDelete: 'cascade' }),
     model: text('model').notNull(),
     promptVersion: text('prompt_version').notNull(),
     framesSent: integer('frames_sent').notNull().default(0),
@@ -257,7 +256,10 @@ export const extractionRuns = pgTable(
     startedAt: timestamptz('started_at').notNull().defaultNow(),
     finishedAt: timestamptz('finished_at'),
   },
-  (t) => [index('extraction_runs_submission_id_idx').on(t.submissionId)],
+  (t) => [
+    index('extraction_runs_submission_id_idx').on(t.submissionId),
+    index('extraction_runs_started_at_idx').on(t.startedAt),
+  ],
 );
 
 /** "Claim this gym" requests. v0 stores the request and sends nothing. */

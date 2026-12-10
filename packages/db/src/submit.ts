@@ -36,6 +36,8 @@ export interface CreateGymInput extends SharedInput {
   mapsUrl: string;
   lat?: number | null;
   lng?: number | null;
+  /** Google's place id, when the gym was matched on Google Maps. */
+  placeId?: string | null;
 }
 
 /**
@@ -82,6 +84,14 @@ export async function submitMemberInventory(
       const slug = gymSlug(input.city.trim(), input.name.trim());
       const [existing] = await tx.select({ id: gyms.id }).from(gyms).where(eq(gyms.slug, slug)).limit(1);
       if (existing) return { ok: false, code: 'exists', slug };
+      if (input.placeId) {
+        const [samePlace] = await tx
+          .select({ slug: gyms.slug })
+          .from(gyms)
+          .where(eq(gyms.placeId, input.placeId))
+          .limit(1);
+        if (samePlace) return { ok: false, code: 'exists', slug: samePlace.slug };
+      }
       const [row] = await tx
         .insert(gyms)
         .values({
@@ -90,6 +100,7 @@ export async function submitMemberInventory(
           city: input.city.trim(),
           address: input.address.trim(),
           mapsUrl: input.mapsUrl,
+          placeId: input.placeId ?? null,
           lat: input.lat ?? null,
           lng: input.lng ?? null,
           verification: level,

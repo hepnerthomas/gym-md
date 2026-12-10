@@ -8,10 +8,11 @@ around what is actually there. The full scope is in [GymMD-PRD.md](GymMD-PRD.md)
 
 The launch version is built: a directory of gyms, a page and a `GYM.md` file per gym with a Copy
 for Claude button, and a form where anyone adds or updates a gym by pasting its Google Maps link
-and ticking the equipment it has. There are no accounts and no API keys.
+and ticking the equipment it has. There are no accounts, and the site runs without API keys.
 
-Not built yet, from the PRD: reading equipment from photos or video, the city bootstrap from Google
-Maps, the MCP server, and gym claims.
+With keys set, the form can also read photos and pre-tick the list (see "Photo reading").
+
+Not built yet, from the PRD: reading video, the whole-city bootstrap, the MCP server, and gym claims.
 
 ## Requirements
 
@@ -48,6 +49,7 @@ The site is at http://localhost:3000, with three fictional sample gyms at http:/
 | `pnpm db:migrate` | Apply pending migrations from `packages/db/migrations` |
 | `pnpm db:seed` | Insert 3 fictional gyms with inventories; safe to re-run. Development only |
 | `pnpm gyms:export` | Write every gym's `GYM.md` into `gyms/` |
+| `pnpm extract <folder>` | Read a folder of gym photos and print the draft equipment list. Needs `ANTHROPIC_API_KEY` |
 | `pnpm db:generate` | Generate a SQL migration from a change to `packages/db/src/schema.ts` |
 
 `pnpm preview:build` writes `preview/index.html`, a single-file clickable preview of the site that
@@ -57,8 +59,7 @@ and file renderer.
 `pnpm test` includes tests that write to the database in `DATABASE_URL` under a throwaway city and
 delete what they create. They are skipped when `DATABASE_URL` is not set.
 
-Not built yet: `pnpm extract <path> --gym <slug>` and `pnpm bootstrap --city <name>`, and the eval
-script.
+Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 
 ## Pages
 
@@ -86,6 +87,39 @@ A published checklist becomes a confirmed submission and is merged into the gym'
 The Google Maps link is stored as pasted. The site never calls a Google API and never reads a Maps
 page; it only follows a share link's redirect to pick up coordinates when the link has none.
 
+## Photo reading
+
+Optional, and off until its keys are set. On `/add`, a "Start from photos" step ticks the checklist
+from photos; the contributor then corrects the list and publishes it as usual. Nothing is published
+by the photo step itself.
+
+| Key in `.env` | What it turns on |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Contributors upload up to 10 of their own photos. The browser shrinks them first; the server holds them in memory for one model call and does not keep them. |
+| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. |
+
+How it works (`packages/extract`): photos go to Claude in batches of 8 with the full taxonomy, and
+the model must answer in a fixed JSON shape whose equipment ids are limited to the taxonomy. Sightings
+are merged across photos: the count is the most seen in any one photo, never the sum. Items the model
+is less than 0.4 sure of are left unticked. A batch that returns an unusable answer is retried once.
+
+For Google Maps photos the stricter rules from the PRD apply: they only show that something is
+there, so every count is 1 and confidence is capped at 0.6. The photos are passed to the model as
+links and are never downloaded, stored or served by this site. The only Places value stored is the
+place id.
+
+Google's Places policies say "Don't create content based on Google Maps Content" and restrict
+storing Places content other than the place id. An equipment list derived from Places photos is
+arguably such content, even after a person has confirmed it. Setting `GOOGLE_MAPS_API_KEY` is a
+decision to accept that; the upload route has no such issue.
+
+Every read is recorded in `extraction_runs` with its token counts and cost, and
+`PHOTO_READS_PER_DAY` (default 100) caps reads site-wide. `EXTRACTION_MODEL` picks the model
+(default `claude-opus-5-5`).
+
+Not yet tested against the real services: it is tested against stand-in servers that check the
+requests the site sends, so the first run with real keys should be watched.
+
 ## Deploy
 
 Not done yet, and untested: these are the steps the code expects.
@@ -108,7 +142,7 @@ apps/worker/         extraction jobs, ffmpeg, merge (M1)
 packages/db/         Drizzle schema, migrations, seed, merge, GYM.md export
 gyms/                GYM.md template and contributor guide
 packages/taxonomy/   equipment.json, loader, validator
-packages/extract/    prompt templates, batch runner, reconcile, schema (M1)
+packages/extract/    photo reading: prompt, batch runner, reconcile, photo sources
 packages/mcp/        tool definitions shared by server and tests (M2)
 eval/                ground-truth gyms and the scoring script (M4)
 ```
@@ -139,3 +173,4 @@ optional, because a pasted Maps link does not always carry coordinates.
 | `unknown_items` | `submissions` | Things the model saw that are not in the taxonomy |
 | source `user_removed` | `submission_items` | A contributor marking an item as gone |
 | `maps_url` | `gyms` | The Google Maps link a contributor pasted |
+| `submission_id` optional | `extraction_runs` | A photo read that pre-ticks a form belongs to no submission yet |

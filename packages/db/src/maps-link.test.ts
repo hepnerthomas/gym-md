@@ -10,11 +10,18 @@ test('accepts full Google Maps links and reads the place coordinates', () => {
   assert.equal(link.short, false);
   assert.equal(link.lat, 12.9784); // the place, not the map centre
   assert.equal(link.lng, 77.6408);
+  assert.equal(link.placeName, 'Some Gym');
 });
 
 test('falls back to the map centre and to q= coordinates', () => {
   assert.equal(parseMapsLink('https://www.google.co.in/maps/@-33.8688,151.2093,15z')?.lat, -33.8688);
   assert.equal(parseMapsLink('https://maps.google.com/?q=40.7128,-74.006')?.lng, -74.006);
+  assert.equal(parseMapsLink('https://www.google.co.in/maps/@-33.8688,151.2093,15z')?.placeName, null);
+  assert.equal(parseMapsLink('https://www.google.com/maps/place/12.97,77.64/@12.97,77.64,17z')?.placeName, null);
+  assert.equal(
+    parseMapsLink('https://www.google.com/maps/place/Iron+%26+Oak+Gym,+2nd+Main/data=!4m2!3m1!1s0x0:0x1')?.placeName,
+    'Iron & Oak Gym, 2nd Main',
+  );
 });
 
 test('accepts share links without coordinates', () => {
@@ -51,11 +58,12 @@ test('resolveMapsLink follows a share link to its coordinates', async () => {
     assert.equal(init?.redirect, 'manual');
     return new Response(null, {
       status: 302,
-      headers: { location: 'https://www.google.com/maps/place/X/data=!3d12.5!4d77.5' },
+      headers: { location: 'https://www.google.com/maps/place/X+Gym/data=!3d12.5!4d77.5' },
     });
   }) as typeof fetch;
   const resolved = await resolveMapsLink(link, fakeFetch);
   assert.deepEqual([resolved.lat, resolved.lng], [12.5, 77.5]);
+  assert.equal(resolved.placeName, 'X Gym');
   assert.equal(resolved.url, link.url); // the pasted link is what gets stored
   assert.deepEqual(requested, ['https://maps.app.goo.gl/AbCdEf123']);
 });

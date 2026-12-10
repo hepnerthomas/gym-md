@@ -11,6 +11,8 @@ export interface MapsLink {
   /** Coordinates, when the link carries them. */
   lat: number | null;
   lng: number | null;
+  /** The place's name as written in the link's path, when it has one. */
+  placeName: string | null;
 }
 
 const GOOGLE_HOST = /^(www\.|maps\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/;
@@ -44,6 +46,18 @@ function coordinates(url: URL): { lat: number; lng: number } | null {
   return null;
 }
 
+function placeName(url: URL): string | null {
+  const match = /\/maps\/place\/([^/@]+)/.exec(url.pathname);
+  if (!match?.[1]) return null;
+  try {
+    const name = decodeURIComponent(match[1]).replaceAll('+', ' ').replace(/\s+/g, ' ').trim();
+    // A path that is only coordinates is not a name.
+    return name.length >= 2 && !/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(name) ? name.slice(0, 200) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Returns null unless the text is a Google Maps link. */
 export function parseMapsLink(input: string): MapsLink | null {
   const text = input.trim();
@@ -59,11 +73,17 @@ export function parseMapsLink(input: string): MapsLink | null {
   const kind = classify(url);
   if (!kind) return null;
   const point = kind === 'full' ? coordinates(url) : null;
-  return { url: url.toString(), short: kind === 'short', lat: point?.lat ?? null, lng: point?.lng ?? null };
+  return {
+    url: url.toString(),
+    short: kind === 'short',
+    lat: point?.lat ?? null,
+    lng: point?.lng ?? null,
+    placeName: kind === 'full' ? placeName(url) : null,
+  };
 }
 
 /**
- * Follows a share link's redirects to find coordinates. Only ever requests
+ * Follows a share link's redirects to find coordinates and the place name. Only ever requests
  * Google Maps hosts, never reads a response body, and gives up quietly: the
  * coordinates are a bonus, not a requirement.
  */
@@ -74,6 +94,7 @@ export async function resolveMapsLink(
 ): Promise<MapsLink> {
   if (!link.short || link.lat !== null) return link;
   let current = link.url;
+  let found = link;
   try {
     for (let hop = 0; hop < 3; hop++) {
       const response = await fetchImpl(current, {
@@ -85,11 +106,18 @@ export async function resolveMapsLink(
       if (!location) break;
       const next = parseMapsLink(new URL(location, current).toString());
       if (!next) break;
-      if (next.lat !== null) return { ...link, lat: next.lat, lng: next.lng };
+      found = {
+        ...link,
+        lat: next.lat ?? found.lat,
+        lng: next.lng ?? found.lng,
+        placeName: next.placeName ?? found.placeName,
+      };
+      if (found.lat !== null && found.placeName !== null) return found;
+      if (!next.short) break; // a full link redirects no further
       current = next.url;
     }
   } catch {
-    // Offline, blocked or slow: keep the link without coordinates.
+    // Offline, blocked or slow: keep whatever was found so far.
   }
-  return link;
+  return found;
 }

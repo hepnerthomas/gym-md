@@ -74,12 +74,14 @@ export async function publishGym(_previous: AddGymState, formData: FormData): Pr
       };
     }
     const link = await resolveMapsLink(parsed);
-    result = await submitMemberInventory(db, {
+    const placeId = line(formData.get('placeId'), 300);
+    result =await submitMemberInventory(db, {
       mode: 'create',
       name: line(formData.get('name'), 80),
       city: line(formData.get('city'), 60),
       address: line(formData.get('address'), 160),
       mapsUrl: link.url,
+      placeId: /^[A-Za-z0-9_-]{10,300}$/.test(placeId) ? placeId : null,
       lat: link.lat,
       lng: link.lng,
       items,
@@ -91,7 +93,7 @@ export async function publishGym(_previous: AddGymState, formData: FormData): Pr
     if (result.code === 'invalid') return { problems: result.problems };
     if (result.code === 'exists') {
       return {
-        problems: ['A gym with this name in this city is already listed.'],
+        problems: ['This gym is already listed.'],
         existsSlug: result.slug,
       };
     }

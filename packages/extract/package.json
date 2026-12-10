@@ -3,5 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Prompt templates, batch runner, reconcile and schema. Built in M1."
+  "description": "Reads gym photos with a vision model and turns them into a draft equipment list.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "extract": "node --env-file-if-exists=../../.env src/cli.ts",
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@gymmd/taxonomy": "workspace:*"
+  }
 }

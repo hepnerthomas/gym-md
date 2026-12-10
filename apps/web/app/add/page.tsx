@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getDb, getGymRecord } from '@gymmd/db';
+import { photoReading } from '@/lib/photo-reading';
 import { AddGymForm, type Ticked } from './add-form';
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default async function AddPage({ searchParams }: { searchParams: Search }
         <p className="lead">
           Takes about two minutes. Paste the gym&apos;s Google Maps link, tick what it has, and its file is live.
         </p>
-        <AddGymForm key="new" initial={{}} initialPeakTimes="" />
+        <AddGymForm key="new" initial={{}} initialPeakTimes="" photoReading={photoReading()} />
       </main>
     );
   }
@@ -47,6 +48,7 @@ export default async function AddPage({ searchParams }: { searchParams: Search }
         gym={{ slug: record.gym.slug, name: record.gym.name, city: record.gym.city, address: record.gym.address }}
         initial={initial}
         initialPeakTimes={record.gym.peakTimes ?? ''}
+        photoReading={photoReading()}
       />
     </main>
   );

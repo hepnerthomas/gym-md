@@ -1,0 +1,141 @@
+'use client';
+
+import { useState, type ChangeEvent } from 'react';
+import { MAX_PHOTOS, type PhotoReading, type PretickResponse } from '@/lib/photo-reading';
+
+interface Props {
+  reading: PhotoReading;
+  /** The Maps button needs the link typed into the form, so it is offered for new gyms only. */
+  maps: { name: string; city: string; mapsLink: string } | null;
+  /** Ticks what the photos showed and returns how many boxes that added. */
+  onResult: (result: PretickResponse) => number;
+}
+
+const LONGEST_EDGE = 1568;
+
+/** Shrinks a photo in the browser so uploads stay small and no full-size original leaves the phone. */
+async function shrink(file: File): Promise<Blob | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, LONGEST_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  } catch {
+    return null; // not a picture this browser can open
+  }
+}
+
+export function PhotoPanel({ reading, maps, onResult }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [extra, setExtra] = useState('');
+
+  async function read(body: FormData, waiting: string) {
+    setBusy(true);
+    setMessage(waiting);
+    setExtra('');
+    try {
+      const response = await fetch('/api/pretick', { method: 'POST', body });
+      const data = (await response.json()) as PretickResponse & { error?: string };
+      if (!response.ok) {
+        setMessage(data.error ?? 'The photos could not be read. Tick the list by hand.');
+        return;
+      }
+      const added = onResult(data);
+      const from = data.placeName ? ` of ${data.placeName} on Google Maps` : '';
+      const photos = `${data.photosRead} ${data.photosRead === 1 ? 'photo' : 'photos'}${from}`;
+      if (data.photosRead === 0) {
+        setMessage(
+          data.placeName
+            ? `${data.placeName} has no public photos on Google Maps. Tick the list by hand.`
+            : 'None of the photos could be read. Tick the list by hand.',
+        );
+      } else if (added === 0) {
+        setMessage(`Read ${photos}, but found nothing new to tick. Tick the list by hand.`);
+      } else {
+        setMessage(
+          `Ticked ${added} ${added === 1 ? 'item' : 'items'} from ${photos}. Check each one before you publish.`,
+        );
+      }
+      if (data.unknownItems.length > 0) {
+        setExtra(`Also spotted, but not on the list yet: ${data.unknownItems.slice(0, 6).join('; ')}.`);
+      }
+    } catch {
+      setMessage('The photos could not be read. Check your connection, or tick the list by hand.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function readUploads(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])].slice(0, MAX_PHOTOS);
+    event.target.value = '';
+    if (files.length === 0) return;
+    setBusy(true);
+    setMessage('Preparing your photos.');
+    const body = new FormData();
+    body.set('source', 'upload');
+    let kept = 0;
+    for (const file of files) {
+      const small = await shrink(file);
+      if (small) {
+        body.append('photos', small, `photo-${kept++}.jpg`);
+      }
+    }
+    if (kept === 0) {
+      setBusy(false);
+      setMessage('Those files could not be opened as photos. Try JPEG or PNG.');
+      return;
+    }
+    await read(body, `Reading ${kept} ${kept === 1 ? 'photo' : 'photos'}. This can take a minute.`);
+  }
+
+  async function readMaps() {
+    if (!maps) return;
+    const body = new FormData();
+    body.set('source', 'maps');
+    body.set('mapsLink', maps.mapsLink);
+    body.set('name', maps.name);
+    body.set('city', maps.city);
+    await read(body, 'Finding the gym on Google Maps and reading its photos. This can take a minute.');
+  }
+
+  if (!reading.upload && !reading.maps) return null;
+
+  return (
+    <section className="form-section" aria-labelledby="photos-heading">
+      <h2 id="photos-heading">Start from photos</h2>
+      <p>Optional. Photos can tick the list for you. You then correct it, because photos miss things.</p>
+      <div className="photo-actions">
+        {reading.maps && maps && (
+          <div>
+            <button
+              type="button"
+              className="button button-quiet"
+              onClick={readMaps}
+              disabled={busy || maps.mapsLink.trim() === ''}
+            >
+              Read the Google Maps photos
+            </button>
+            <span className="field-hint">Uses the link above. Public photos show little, so expect a short list.</span>
+          </div>
+        )}
+        {reading.upload && (
+          <label className="field">
+            <span>Your own photos of the gym floor (up to {MAX_PHOTOS})</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={readUploads} disabled={busy} />
+            <span className="field-hint">Photos are read once and not kept.</span>
+          </label>
+        )}
+      </div>
+      <p className="photo-status" role="status" data-busy={busy}>
+        {message}
+      </p>
+      {extra && <p className="photo-status">{extra}</p>}
+    </section>
+  );
+}

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@gymmd/db": "workspace:*",
+    "@gymmd/extract": "workspace:*",
     "@gymmd/taxonomy": "workspace:*",
     "next": "^16.5.0",
     "react": "^19.3.1",
