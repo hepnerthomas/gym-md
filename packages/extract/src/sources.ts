@@ -60,12 +60,18 @@ export interface PlacePhotos extends PhotoSource {
 
 const PLACES = 'https://places.googleapis.com/v1';
 const LONGEST_EDGE = 1568;
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+type MediaType = (typeof MEDIA_TYPES)[keyof typeof MEDIA_TYPES];
+const isMediaType = (value: string | undefined): value is MediaType =>
+  value !== undefined && (Object.values(MEDIA_TYPES) as string[]).includes(value);
 
 /**
  * Finds a place with the Places API (Text Search) and offers its public
- * photos. The photos are returned as short-lived URLs that the vision model
- * fetches itself: no photo bytes are downloaded, stored or served here.
- * Returns null when nothing matches.
+ * photos. Each photo is downloaded into memory, already sized for the model,
+ * and handed on as bytes: nothing is written to disk, stored or served. (The
+ * model cannot be given the photo links instead; it is not always able to
+ * fetch them.) Returns null when nothing matches.
  */
 export async function googlePlacePhotos(
   query: PlaceQuery,
@@ -112,7 +118,18 @@ export async function googlePlacePhotos(
         });
         if (!response.ok) return null;
         const media = (await response.json()) as { photoUri?: string };
-        return media.photoUri ? { kind: 'url', url: media.photoUri } : null;
+        if (!media.photoUri) return null;
+        // The link needs no key, so the key is not sent on to the image host.
+        try {
+          const image = await fetchImpl(media.photoUri, { signal: AbortSignal.timeout(20_000) });
+          const mediaType = image.headers.get('content-type')?.split(';')[0]?.trim();
+          if (!image.ok || !isMediaType(mediaType)) return null;
+          const bytes = Buffer.from(await image.arrayBuffer());
+          if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) return null;
+          return { kind: 'bytes', mediaType, base64: bytes.toString('base64') };
+        } catch {
+          return null; // one unreachable photo should not sink the rest
+        }
       });
       return (await Promise.all(lookups)).filter((photo): photo is Photo => photo !== null);
     },

@@ -21,9 +21,8 @@ const text = (value: FormDataEntryValue | null, max: number): string =>
 
 /**
  * Reads photos of a gym and returns the equipment seen, for the form to
- * pre-tick. Nothing is published here and no photo is stored: uploads are held
- * in memory for the one model call, and Maps photos are passed to the model as
- * links without being downloaded.
+ * pre-tick. Nothing is published here and no photo is stored: uploads and Maps
+ * photos alike are held in memory for the one model call and then dropped.
  */
 export async function POST(request: Request) {
   const enabled = photoReading();

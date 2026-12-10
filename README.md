@@ -104,9 +104,9 @@ are merged across photos: the count is the most seen in any one photo, never the
 is less than 0.4 sure of are left unticked. A batch that returns an unusable answer is retried once.
 
 For Google Maps photos the stricter rules from the PRD apply: they only show that something is
-there, so every count is 1 and confidence is capped at 0.6. The photos are passed to the model as
-links and are never downloaded, stored or served by this site. The only Places value stored is the
-place id.
+there, so every count is 1 and confidence is capped at 0.6. The photos are downloaded into memory
+for the one model call and then dropped: they are never written to disk, stored or served by this
+site. The only Places value stored is the place id.
 
 Google's Places policies say "Don't create content based on Google Maps Content" and restrict
 storing Places content other than the place id. An equipment list derived from Places photos is

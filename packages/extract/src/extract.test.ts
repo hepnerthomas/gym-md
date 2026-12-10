@@ -176,7 +176,7 @@ test('presenceOnly applies the bootstrap rule: count 1, confidence capped at 0.6
   );
 });
 
-test('googlePlacePhotos searches once, keeps only the place id, and asks for photo links not bytes', async () => {
+test('googlePlacePhotos searches once, then loads each photo into memory without sending the key to the image host', async () => {
   const requests: { url: string; init?: RequestInit }[] = [];
   const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -187,6 +187,10 @@ test('googlePlacePhotos searches once, keeps only the place id, and asks for pho
       });
     }
     if (url.includes('/photos/B/')) return new Response('gone', { status: 400 });
+    if (url.startsWith('https://lh3.googleusercontent.com/')) {
+      if (url.endsWith('/c')) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+      return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
+    }
     return Response.json({ name: 'x', photoUri: `https://lh3.googleusercontent.com/${url.includes('/photos/A/') ? 'a' : 'c'}` });
   }) as typeof fetch;
 
@@ -204,13 +208,14 @@ test('googlePlacePhotos searches once, keeps only the place id, and asks for pho
   });
 
   const found = await place.photos(3);
-  assert.deepEqual(found, [
-    { kind: 'url', url: 'https://lh3.googleusercontent.com/a' },
-    { kind: 'url', url: 'https://lh3.googleusercontent.com/c' },
-  ]);
-  const media = requests.slice(1);
+  // A is read; B's link lookup fails; C's link does not return an image.
+  assert.deepEqual(found, [{ kind: 'bytes', mediaType: 'image/jpeg', base64: 'AQID' }]);
+  const media = requests.filter((r) => r.url.includes('/media?'));
   assert.equal(media.length, 3);
   assert.ok(media.every((r) => r.url.includes('skipHttpRedirect=true') && r.url.includes('maxWidthPx=1568') && !r.url.includes('KEY')));
+  const images = requests.filter((r) => r.url.startsWith('https://lh3.googleusercontent.com/'));
+  assert.equal(images.length, 2);
+  assert.ok(images.every((r) => !JSON.stringify(r.init?.headers ?? {}).includes('KEY')));
 
   const none = (async () => Response.json({})) as typeof fetch;
   assert.equal(await googlePlacePhotos({ text: 'nowhere' }, 'KEY', none), null);
