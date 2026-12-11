@@ -1,0 +1,17 @@
+{
+  // Cloudflare Workers deployment, built by `pnpm --filter @gymmd/web cf:build`.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gymd",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    // Self-reference the adapter needs; the service name must match "name" above.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "gymd" }
+  ],
+  "observability": { "enabled": true }
+}

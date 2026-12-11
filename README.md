@@ -130,14 +130,65 @@ still tested only against a stand-in server.
 
 ## Deploy
 
-Not done yet, and untested: these are the steps the code expects.
+The app needs two things: somewhere to run the Next.js server, and a Postgres database whose user
+may run `CREATE EXTENSION postgis`. Whichever host runs the app, apply the migrations once from any
+computer with `DATABASE_URL` pointing at that database:
 
-1. Create a Postgres database whose user may run `CREATE EXTENSION postgis`.
-2. Set `DATABASE_URL` and `SITE_URL` (for example `https://gym-md.tech`) on the host.
-3. Run `pnpm db:migrate` against that database. Do not run `pnpm db:seed`: the sample gyms are fictional.
-4. Build and start the app in `apps/web` with `pnpm build` and `pnpm --filter @gymmd/web start`,
+```bash
+pnpm db:migrate
+```
+
+Do not run `pnpm db:seed` against it: the sample gyms are fictional.
+
+### Cloudflare Workers
+
+Cloudflare runs the app but has no Postgres of its own, so the database lives with a Postgres host
+and the Worker connects to it. The adapter is `@opennextjs/cloudflare`; its settings are in
+`apps/web/wrangler.jsonc` and `apps/web/open-next.config.ts`.
+
+From `apps/web`, signed in with `npx wrangler login`:
+
+```bash
+npx wrangler secret put DATABASE_URL
+```
+
+```bash
+npx wrangler secret put SITE_URL
+```
+
+```bash
+pnpm cf:deploy
+```
+
+`SITE_URL` is the public address, for example `https://gym-md.tech`. To turn on photo reading, add
+`ANTHROPIC_API_KEY` and `GOOGLE_MAPS_API_KEY` the same way. Then attach the domain to the Worker in
+the Cloudflare dashboard (Workers, the `gymd` Worker, Settings, Domains & Routes).
+
+Things to know:
+
+- Build from a clean checkout. The build copies the values of a root `.env` file into the Worker
+  as fallbacks, so a developer's local database address would ship with it. Secrets set in
+  Cloudflare take precedence over those fallbacks.
+- `pnpm cf:preview` builds and runs the Worker locally in Cloudflare's runtime. It reads its
+  settings from `apps/web/.dev.vars` (same names as above, one `NAME=value` per line).
+- The Worker is about 1.3 MB compressed, inside the 3 MB limit of the free plan. The free plan
+  also allows 10 ms of CPU per request, which a server-rendered page can exceed, so expect to need
+  the paid Workers plan.
+- Each request opens its own database connection, because a Worker cannot reuse one across
+  requests. Cloudflare Hyperdrive would pool them; it is not set up.
+
+Tested: the Cloudflare build runs locally in Cloudflare's runtime against Postgres, and the
+add, publish, update and photo-reading flows pass there. It has not been deployed to a real
+Cloudflare account.
+
+### Any Node.js host
+
+1. Set `DATABASE_URL` and `SITE_URL` on the host, plus the photo-reading keys if wanted.
+2. Build and start the app in `apps/web` with `pnpm build` and `pnpm --filter @gymmd/web start`,
    on Node.js 22.18 or newer. On a platform that builds Next.js itself, set the project root to
    `apps/web`.
+
+This route is untested on a real host.
 
 Known gaps before a public launch: anyone can edit any gym, and the only flood protection is a
 hidden form field and a site-wide cap of 40 submissions an hour.

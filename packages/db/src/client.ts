@@ -20,7 +20,15 @@ export function createDb(options: { max?: number } = {}): { db: Db; close: () =>
 
 const globalForDb = globalThis as typeof globalThis & { __gymmdDb?: Db };
 
-/** The shared pool for long-running processes. Survives hot reloads in development. */
+const onCloudflareWorkers = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+
+/**
+ * The database for the current request. A long-running Node process shares one
+ * pool (which also survives hot reloads in development). A Cloudflare Worker
+ * may not reuse a connection that an earlier request opened, so there each
+ * call gets its own small pool, which the runtime closes when the request ends.
+ */
 export function getDb(): Db {
+  if (onCloudflareWorkers) return createDb({ max: 2 }).db;
   return (globalForDb.__gymmdDb ??= createDb().db);
 }
