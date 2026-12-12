@@ -7,7 +7,7 @@ around what is actually there.
 ## Status
 
 The launch version is built: a directory of gyms, a page and a `GYM.md` file per gym with a Copy
-for Claude button, and a form where anyone adds a gym by pasting its Google Maps link. There are no
+for AI button, and a form where anyone adds a gym by pasting its Google Maps link. There are no
 accounts.
 
 With both keys set, the link is all the form asks for (see "Adding a gym"). Without keys the site
@@ -68,8 +68,8 @@ Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 | Address | What it is |
 | --- | --- |
 | `/` | What GYM.md is, with the newest gym's file |
-| `/gyms` | Directory: a Copy link for your AI button, and search by name, area and city. Equipment filters are for assistants (`?has=` still works) and are not shown to people |
-| `/gyms/<slug>` | A gym's equipment, Copy for Claude, Download GYM.md, Update this gym, and its live Google Maps rating and hours when a Google key is set |
+| `/gyms` | Directory: a Copy for AI button, and search by name, area and city. Equipment filters are for assistants (`?has=` still works) and are not shown to people |
+| `/gyms/<slug>` | A gym's equipment, a Copy for AI button (a sentence with the link to the gym's file), Download GYM.md, Update this gym, and its live Google Maps rating and hours when a Google key is set |
 | `/gyms/<slug>.md`, `/gyms/<slug>.json` | The raw file and its JSON form |
 | `/add` | Add a gym from its Google Maps link; `/add?gym=<slug>` updates one with the checklist, starting from its current list |
 | `/taxonomy.json`, `/sitemap.xml` | The equipment list and the sitemap |

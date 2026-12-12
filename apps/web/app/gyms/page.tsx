@@ -40,7 +40,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Search 
       <section className="ai-ask" aria-labelledby="ai-ask-heading">
         <h2 id="ai-ask-heading">Let your AI find it</h2>
         <p>
-          Copy the link, paste it into Claude or ChatGPT, and say what you need: “a gym near Koramangala with a hack
+          Press Copy for AI, paste into Claude or ChatGPT, and say what you need: “a gym near Koramangala with a hack
           squat and a sauna”. It reads every gym&apos;s equipment and picks the ones that fit.
         </p>
         <p className="actions">

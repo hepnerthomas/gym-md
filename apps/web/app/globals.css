@@ -1087,10 +1087,6 @@ pre {
   overflow-wrap: anywhere;
 }
 
-.actions-ai {
-  margin-top: 0.75rem;
-}
-
 .steps code {
   font-family: var(--mono);
   font-size: 0.875rem;

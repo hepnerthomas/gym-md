@@ -1,5 +1,5 @@
 import { bumpDailyCounter, getDb, getGymPlace, parseMapsLink } from '@gymmd/db';
-import { PlacesError, placeSummary } from '@gymmd/extract';
+import { PlacesError, placeSummary, tidyPlaceName } from '@gymmd/extract';
 
 const problem = (status: number, error: string) =>
   Response.json({ error }, { status, headers: { 'cache-control': 'no-store' } });
@@ -43,7 +43,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       process.env.PLACES_API_BASE,
     );
     if (!summary) return problem(404, 'Google Maps has no place matching this gym.');
-    return Response.json(summary, { headers: { 'cache-control': 'no-store' } });
+    // Shown beside the rating, so without the search padding businesses add to their names.
+    return Response.json({ ...summary, name: tidyPlaceName(summary.name) }, { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     console.error('[google] Places lookup failed:', error instanceof PlacesError ? error.message : error);
     return problem(502, 'Google Maps could not be reached.');

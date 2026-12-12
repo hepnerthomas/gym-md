@@ -65,7 +65,6 @@ export function GooglePlace({ slug }: { slug: string }) {
             </a>
           </>
         )}
-        {hasRating && ' · Google does not verify reviews.'}
       </p>
     </aside>
   );
