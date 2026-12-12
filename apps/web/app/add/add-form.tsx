@@ -13,6 +13,7 @@ import {
 import type { PhotoReading, PretickResponse } from '@/lib/photo-reading';
 import { publishGym, type AddGymState } from './actions';
 import { PhotoPanel } from './photo-panel';
+import { WebsiteRead } from './website-read';
 
 export interface Ticked {
   count: number;
@@ -174,8 +175,18 @@ export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Pro
                 required
                 placeholder="https://maps.app.goo.gl/…"
               />
-              <span className="field-hint">Open the gym in Google Maps, choose Share, then copy the link.</span>
+              <span className="field-hint">
+                Open the gym in Google Maps, choose Share, then copy the link.
+                {photoReading?.maps && ' The gym’s own website is then read for you, and what it names is ticked below.'}
+              </span>
             </label>
+            <WebsiteRead
+              enabled={Boolean(photoReading?.maps)}
+              name={fields.name}
+              city={fields.city}
+              mapsLink={fields.mapsLink}
+              onResult={applyPhotos}
+            />
           </div>
         </section>
       )}

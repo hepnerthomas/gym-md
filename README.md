@@ -89,14 +89,14 @@ page; it only follows a share link's redirect to pick up coordinates when the li
 
 ## Photo reading
 
-Optional, and off until its keys are set. On `/add`, a "Get a head start" step ticks the checklist
-from photos or from the gym's website; the contributor then corrects the list and publishes it as
-usual. Nothing is published by this step itself.
+Optional, and off until its keys are set. On `/add`, a "Start from photos" step ticks the checklist
+from photos; the contributor then corrects the list and publishes it as usual. Nothing is published
+by this step itself.
 
 | Key in `.env` | What it turns on |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Contributors upload up to 10 of their own photos. The browser shrinks them first; the server holds them in memory for one model call and does not keep them. |
-| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. Also "Read the gym's website", described in the next section. |
+| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. Also the automatic website read, described in "Website reading". |
 
 How it works (`packages/extract`): photos go to Claude in batches of 8 with the full taxonomy, and
 the model must answer in a fixed JSON shape whose equipment ids are limited to the taxonomy. Sightings
@@ -231,8 +231,10 @@ resolves to at most one piece of equipment. Run `pnpm taxonomy:validate` after e
 
 ## Website reading
 
-"Read the gym's website" on `/add` reads what the gym says about itself. It needs both keys: the
-website's address comes from the gym's Google Maps listing, and Claude reads the pages. The
+When a Google Maps link is pasted into `/add`, the gym's own website is read without being asked:
+there is no button. It runs once per link, a moment after the typing stops, and reports under the
+link field. It needs both keys: the website's address comes from the gym's Google Maps listing, and
+Claude reads the pages. A gym with no website on its listing costs one Places request and no model call. The
 address and the page text are used for the one request and not stored; the ticked items are the
 gym's own published facts, confirmed by the contributor before anything is saved.
 
