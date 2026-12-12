@@ -11,6 +11,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: base, changeFrequency: 'weekly' },
     { url: `${base}/gyms`, changeFrequency: 'daily' },
     { url: `${base}/add`, changeFrequency: 'monthly' },
-    ...gyms.map((gym) => ({ url: `${base}/gyms/${gym.slug}`, changeFrequency: 'weekly' as const })),
+    // The same directory as plain text, for AI assistants.
+    { url: `${base}/llms.txt`, changeFrequency: 'daily' },
+    { url: `${base}/gyms.md`, changeFrequency: 'daily' },
+    { url: `${base}/taxonomy.md`, changeFrequency: 'monthly' },
+    ...gyms.flatMap((gym) => [
+      { url: `${base}/gyms/${gym.slug}`, changeFrequency: 'weekly' as const },
+      { url: `${base}/gyms/${gym.slug}.md`, changeFrequency: 'weekly' as const },
+    ]),
   ];
 }

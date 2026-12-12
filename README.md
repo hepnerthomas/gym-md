@@ -74,6 +74,31 @@ Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 | `/add` | Add a gym from its Google Maps link; `/add?gym=<slug>` updates one with the checklist, starting from its current list |
 | `/taxonomy.json`, `/sitemap.xml` | The equipment list and the sitemap |
 
+## For AI assistants
+
+The site is meant to be handed to an assistant as a link: "here is gym-md.tech, find me a gym in
+Koramangala with a hack squat and a sauna". An assistant can usually fetch only addresses it has
+been shown, so everything it needs is plain text with full links, reachable from any page.
+
+| Address | What it is |
+| --- | --- |
+| `/llms.txt` | The guide, read first: what the site is, which addresses to fetch, and how far each kind of list can be trusted |
+| `/gyms.md`, `/gyms.json` | Every gym with its area, how its list was made, and everything it has. Takes `?city=`, `?has=<id>,<id>` and `?q=` |
+| `/gyms/<slug>.md`, `.json` | One gym in full, with dates and notes. Ends with links back to the index and the guide |
+| `/taxonomy.md`, `/taxonomy.json` | The equipment vocabulary: ids, names, other names |
+
+How an assistant finds these: every page's footer says where to start, every page's `<head>` has a
+`rel="alternate" type="text/markdown"` link, a request with `Accept: text/markdown` for `/`,
+`/gyms` or a gym's page gets the markdown instead of HTML, `robots.txt` welcomes crawlers, and the
+sitemap lists the text pages. Gym pages also carry schema.org `ExerciseGym` data.
+
+Links in these pages use the address the request came in on, so they work the same on the site's
+own domain and on the host's address.
+
+The guide is firm about one thing: a list marked PARTIAL was read from public photos and leaves
+out most of the gym, so an assistant must not rule a gym out, or tell someone it lacks equipment,
+because of what such a list does not show.
+
 ## How a submission is merged
 
 A published checklist becomes a confirmed submission and is merged into the gym's record at once

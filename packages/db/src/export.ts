@@ -1,7 +1,7 @@
 /** The machine-readable forms of a gym record: GYM.md and JSON. */
 import { CATEGORIES, CATEGORY_LABELS, getEquipment, type Attributes } from '@gymmd/taxonomy';
 import type { GymRecord, GymRecordItem } from './record.ts';
-import { DAYS, type Day, type HoursJson } from './schema.ts';
+import { DAYS, type Day, type HoursJson, type Verification } from './schema.ts';
 
 /** Prefixed to the markdown by the "Copy for Claude" button. */
 export const COPY_FOR_CLAUDE_PREAMBLE =
@@ -17,7 +17,7 @@ export const COPY_FOR_CLAUDE_PREAMBLE =
  */
 export type Coverage = 'checked' | 'unchecked_photos' | 'public_only';
 
-export function coverageOf(record: Pick<GymRecord, 'gym' | 'contributors'>): Coverage {
+export function coverageOf(record: { gym: { verification: Verification }; contributors: number }): Coverage {
   if (record.gym.verification !== 'unverified') return 'checked';
   return record.contributors > 0 ? 'unchecked_photos' : 'public_only';
 }
@@ -32,6 +32,12 @@ export const COVERAGE_NOTES: Record<Exclude<Coverage, 'checked'>, string> = {
     'Unchecked list. It was read from a member\'s photos of the gym and nobody has checked it yet. ' +
     'Items and counts may be off, and equipment that was out of shot is missing.',
 };
+
+/** Where a gym is, on one line: its area and city, without saying the city twice. */
+export function whereLine(gym: { address: string; city: string }): string {
+  if (!gym.address) return gym.city;
+  return gym.address.toLowerCase().includes(gym.city.toLowerCase()) ? gym.address : `${gym.address}, ${gym.city}`;
+}
 
 const DAY_LABELS: Record<Day, string> = {
   mon: 'Mon',
@@ -77,7 +83,7 @@ export function itemLabel(item: GymRecordItem): string {
 function itemLine(item: GymRecordItem): string {
   const note =
     item.verification === 'unverified'
-      ? `from public photos, unverified ${isoDate(item.lastVerified)}`
+      ? `read from photos, not yet checked ${isoDate(item.lastVerified)}`
       : `verified ${isoDate(item.lastVerified)}`;
   return `- ${itemLabel(item)} — ${note}`;
 }
@@ -140,6 +146,10 @@ export function renderGymMarkdown(record: GymRecord, options: { siteUrl?: string
     lines.push('## Hours', '', ...hours.map((row) => `- ${row.day}: ${row.text}`), '');
   }
   if (gym.peakTimes) lines.push('## Peak times', '', gym.peakTimes, '');
+  if (options.siteUrl) {
+    const site = options.siteUrl.replace(/\/$/, '');
+    lines.push('---', '', `Other gyms: ${site}/gyms.md · How to read this file: ${site}/llms.txt`, '');
+  }
 
   return lines.join('\n');
 }

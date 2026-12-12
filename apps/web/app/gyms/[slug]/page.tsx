@@ -10,6 +10,7 @@ import {
   groupByCategory,
   hoursRows,
   renderGymMarkdown,
+  whereLine,
 } from '@gymmd/db';
 import { FRESHNESS_LABELS, VERIFICATION_LABELS, formatDate, siteUrl } from '@/lib/site';
 import { CopyButton } from './copy-button';
@@ -27,6 +28,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${record.gym.name}, ${record.gym.city}`,
     description: `Equipment at ${record.gym.name}: ${record.equipment.length} items, ready to copy into Claude.`,
+    // The same record as a plain file, for an assistant that was handed this page's address.
+    alternates: {
+      types: {
+        'text/markdown': [{ url: `/gyms/${record.gym.slug}.md`, title: `${record.gym.name} as GYM.md` }],
+        'application/json': [{ url: `/gyms/${record.gym.slug}.json`, title: `${record.gym.name} as JSON` }],
+      },
+    },
   };
 }
 
@@ -42,8 +50,25 @@ export default async function GymPage({ params, searchParams }: Props) {
   const groups = groupByCategory(record.equipment);
   const hours = hoursRows(gym.hoursJson);
 
+  // The record in schema.org terms, for search engines and for programs that read structured data.
+  const structured = {
+    '@context': 'https://schema.org',
+    '@type': 'ExerciseGym',
+    name: gym.name,
+    url: `${siteUrl()}/gyms/${gym.slug}`,
+    address: { '@type': 'PostalAddress', streetAddress: gym.address || undefined, addressLocality: gym.city },
+    ...(gym.lat !== null && gym.lng !== null ? { geo: { '@type': 'GeoCoordinates', latitude: gym.lat, longitude: gym.lng } } : {}),
+    ...(gym.mapsUrl ? { hasMap: gym.mapsUrl } : {}),
+    amenityFeature: record.equipment.map((item) => ({
+      '@type': 'LocationFeatureSpecification',
+      name: item.name,
+      value: item.countable && !item.countUnknown ? item.count : true,
+    })),
+  };
+
   return (
     <main className="page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured).replace(/</g, '\\u003c') }} />
       {published && (
         <p className="notice" role="status">
           {coverage === 'checked'
@@ -56,7 +81,7 @@ export default async function GymPage({ params, searchParams }: Props) {
         <Link href="/gyms">Gyms</Link> / {gym.city}
       </p>
       <h1 className="page-title">{gym.name}</h1>
-      <p className="lead">{[gym.address, gym.city].filter(Boolean).join(', ')}</p>
+      <p className="lead">{whereLine(gym)}</p>
       <p className="tags">
         <span className={`tag tag-${gym.verification}`}>{VERIFICATION_LABELS[gym.verification]}</span>
         <span className={`tag tag-${gym.freshness}`}>{FRESHNESS_LABELS[gym.freshness]}</span>

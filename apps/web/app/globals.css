@@ -1074,3 +1074,18 @@ pre {
   font-weight: 600;
   white-space: nowrap;
 }
+
+.band-lead {
+  max-width: 44rem;
+  font-size: 1.0625rem;
+}
+
+.band-lead code {
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}

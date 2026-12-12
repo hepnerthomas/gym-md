@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import { countGyms, getDb, getGymRecord, listRecentGyms, renderGymMarkdown } from '@gymmd/db';
 import { FilePreview } from '@/components/file-preview';
 import { GymCard } from '@/components/gym-card';
+import { requestOrigin } from '@/lib/site';
 
 const SAMPLE = `---
 slug: your-city-your-gym
@@ -32,6 +33,7 @@ function excerpt(markdown: string, maxLines: number): string {
 
 export default async function HomePage() {
   await connection();
+  const site = await requestOrigin();
   const db = getDb();
   const [total, recent] = await Promise.all([countGyms(db), listRecentGyms(db, 3)]);
   const newest = recent[0] ? await getGymRecord(db, recent[0].slug) : null;
@@ -88,6 +90,19 @@ export default async function HomePage() {
             <p>Claude plans around the equipment in the file, so no exercise needs a machine your gym does not have.</p>
           </li>
         </ol>
+      </section>
+
+      <section className="band" aria-labelledby="ai-heading">
+        <h2 id="ai-heading">Or give your AI the link</h2>
+        <p className="band-lead">
+          Paste <code>{site}</code> into Claude or ChatGPT and say what you need: “Find me a gym in Koramangala with a
+          hack squat and a sauna.” The whole directory is written to be read by an assistant, so it can look through
+          every gym for you.
+        </p>
+        <p className="fineprint">
+          For assistants: start at <a href="/llms.txt">{site}/llms.txt</a>. Every gym and what it has is in{' '}
+          <a href="/gyms.md">{site}/gyms.md</a>.
+        </p>
       </section>
 
       {recent.length > 0 && (

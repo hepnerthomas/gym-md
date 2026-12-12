@@ -8,3 +8,4 @@ export * from './maps-link.ts';
 export * from './inventory.ts';
 export * from './submit.ts';
 export * from './runs.ts';
+export * from './agents.ts';
