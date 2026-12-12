@@ -140,6 +140,21 @@ pnpm db:migrate
 
 Do not run `pnpm db:seed` against it: the sample gyms are fictional.
 
+### Vercel with a hosted Postgres
+
+The least work: Vercel builds Next.js as it is, and `apps/web/vercel.json` applies pending
+migrations before each build, so no terminal is needed.
+
+1. Create a Postgres database with a provider that offers PostGIS (Neon does) and copy its
+   connection string.
+2. In Vercel, import the repository and set the project's Root Directory to `apps/web`.
+3. Add the environment variables `DATABASE_URL` and `SITE_URL` (for example `https://gym-md.tech`),
+   plus `ANTHROPIC_API_KEY` and `GOOGLE_MAPS_API_KEY` to turn on photo reading.
+4. Deploy, then add the domain under the project's Domains settings. Vercel shows the DNS records
+   to create at the domain's DNS provider.
+
+Untested on a real Vercel account. The build command was run locally against Postgres.
+
 ### Cloudflare Workers
 
 Cloudflare runs the app but has no Postgres of its own, so the database lives with a Postgres host

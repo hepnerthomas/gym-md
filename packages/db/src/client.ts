@@ -14,7 +14,14 @@ function databaseUrl(): string {
 
 /** Opens a new connection pool. Scripts use this and call `close` when done. */
 export function createDb(options: { max?: number } = {}): { db: Db; close: () => Promise<void> } {
-  const client = postgres(databaseUrl(), { max: options.max ?? 10, onnotice: () => {} });
+  const url = databaseUrl();
+  const client = postgres(url, {
+    max: options.max ?? 10,
+    onnotice: () => {},
+    // A pooled address (Neon's "-pooler" hosts, PgBouncer) hands each query to any connection,
+    // so statements prepared on one are not there on the next.
+    prepare: !/-pooler\./.test(url),
+  });
   return { db: drizzle(client, { schema }), close: () => client.end() };
 }
 
