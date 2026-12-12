@@ -89,14 +89,14 @@ page; it only follows a share link's redirect to pick up coordinates when the li
 
 ## Photo reading
 
-Optional, and off until its keys are set. On `/add`, a "Start from photos" step ticks the checklist
-from photos; the contributor then corrects the list and publishes it as usual. Nothing is published
-by the photo step itself.
+Optional, and off until its keys are set. On `/add`, a "Get a head start" step ticks the checklist
+from photos or from the gym's website; the contributor then corrects the list and publishes it as
+usual. Nothing is published by this step itself.
 
 | Key in `.env` | What it turns on |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Contributors upload up to 10 of their own photos. The browser shrinks them first; the server holds them in memory for one model call and does not keep them. |
-| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. |
+| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. Also "Read the gym's website", described in the next section. |
 
 How it works (`packages/extract`): photos go to Claude in batches of 8 with the full taxonomy, and
 the model must answer in a fixed JSON shape whose equipment ids are limited to the taxonomy. Sightings
@@ -216,9 +216,9 @@ apps/worker/         extraction jobs, ffmpeg, merge (M1)
 packages/db/         Drizzle schema, migrations, seed, merge, GYM.md export
 gyms/                GYM.md template and contributor guide
 packages/taxonomy/   equipment.json, loader, validator
-packages/extract/    photo reading: prompt, batch runner, reconcile, photo sources
+packages/extract/    photo reading, website reading, and the Google Places lookups
 packages/mcp/        tool definitions shared by server and tests (M2)
-eval/                ground-truth gyms and the scoring script (M4)
+eval/                website-live.ts (try the website reader on real gyms); scoring script (M4)
 ```
 
 ## Equipment taxonomy
@@ -228,6 +228,45 @@ categories. Each item has a stable snake_case `id`, a display `name`, `aliases`,
 flag, optional `attributes` (an `enum` such as plate type, or a `range` such as dumbbell kg) and
 `muscle_groups`. An id, name or alias may belong to only one item, so any term a person types
 resolves to at most one piece of equipment. Run `pnpm taxonomy:validate` after every edit.
+
+## Website reading
+
+"Read the gym's website" on `/add` reads what the gym says about itself. It needs both keys: the
+website's address comes from the gym's Google Maps listing, and Claude reads the pages. The
+address and the page text are used for the one request and not stored; the ticked items are the
+gym's own published facts, confirmed by the contributor before anything is saved.
+
+Many gyms are branches of a chain, and a chain's website describes many gyms. Four things keep the
+reader on the right branch:
+
+1. **Google's link is per branch.** For a chain, the listing's website is normally that branch's own
+   page (checked for PureGym, Anytime Fitness, Cult and Planet Fitness).
+2. **It does not wander.** From a page deep in a site, only that page's own sub-pages are followed:
+   the pages around a branch page are the chain's general pages and sister branches, which can
+   share the same area name. From a front door, the link naming the branch's area is followed, plus
+   pages about equipment or facilities. At most three pages are read.
+3. **The model judges scope first.** It answers `this_location`, `whole_chain`, `other_location` or
+   `unclear`, and lists nothing unless it is this location. Brand-wide marketing on a general page
+   is not attributed to a branch.
+4. **The pages must back it up.** `this_location` stands only if the pages carry the branch's
+   postcode, phone number, street or area as Google has them. Otherwise nothing is ticked.
+
+The form then says which page was read and quotes what tied it to the branch, so the contributor
+can see for themselves. Items from a website are tagged "from website" and capped at 0.7
+confidence; a count is kept only when the page states one.
+
+Because the server fetches an address it was handed, each address and each redirect hop is checked
+before it is fetched: `http` or `https` on the standard ports, an ordinary host name (no IP
+addresses, no internal names), resolving only to public IP addresses. The reader identifies itself
+as `GYMmdBot`, obeys `robots.txt`, stops reading a page at 1.5 MB, and gives up after 10 seconds.
+Sites behind bot protection answer 403 and are reported as "could not be opened". Sites that draw
+everything with JavaScript yield no text and are reported the same way.
+
+A website read counts against `PHOTO_READS_PER_DAY` and is recorded in `extraction_runs`.
+
+`node eval/website-live.ts "<gym name and place>"` runs the reader against a real gym and prints
+which pages it fetched, what tied them to the branch and what the model listed.
+`node eval/website-live.ts fixtures` runs made-up chain pages through the model.
 
 ## Google Maps rating and hours
 
