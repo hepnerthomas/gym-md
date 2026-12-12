@@ -3,6 +3,22 @@ import type { FrameItem, FrameResult } from './types.ts';
 
 const nullable = (type: string) => ({ anyOf: [{ type }, { type: 'null' }] });
 
+/** One reported item. Shared by every reader, whatever it read. */
+export const ITEM_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['equipment_id', 'count', 'range_kg_min', 'range_kg_max', 'type', 'confidence', 'reason'],
+  properties: {
+    equipment_id: { type: 'string', enum: equipment.map((item) => item.id) },
+    count: { type: 'integer' },
+    range_kg_min: nullable('number'),
+    range_kg_max: nullable('number'),
+    type: nullable('string'),
+    confidence: { type: 'number' },
+    reason: { type: 'string' },
+  },
+};
+
 /**
  * The JSON the model must return (the PRD's ExtractionBatchResult). Attributes
  * are flattened to fixed fields because the output format allows no open-ended
@@ -21,23 +37,7 @@ export const BATCH_RESULT_SCHEMA = {
         required: ['frame_index', 'items', 'unknown_items'],
         properties: {
           frame_index: { type: 'integer' },
-          items: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['equipment_id', 'count', 'range_kg_min', 'range_kg_max', 'type', 'confidence', 'reason'],
-              properties: {
-                equipment_id: { type: 'string', enum: equipment.map((item) => item.id) },
-                count: { type: 'integer' },
-                range_kg_min: nullable('number'),
-                range_kg_max: nullable('number'),
-                type: nullable('string'),
-                confidence: { type: 'number' },
-                reason: { type: 'string' },
-              },
-            },
-          },
+          items: { type: 'array', items: ITEM_SCHEMA },
           unknown_items: { type: 'array', items: { type: 'string' } },
         },
       },
@@ -48,7 +48,8 @@ export const BATCH_RESULT_SCHEMA = {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function parseItem(raw: unknown): FrameItem | null {
+/** Checks one reported item against the taxonomy; null for anything not on the list. */
+export function parseItem(raw: unknown): FrameItem | null {
   if (!isRecord(raw) || typeof raw.equipment_id !== 'string') return null;
   const item = getEquipment(raw.equipment_id);
   if (!item) return null; // an id outside the taxonomy is dropped, not trusted

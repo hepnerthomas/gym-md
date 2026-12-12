@@ -7,7 +7,7 @@ interface Props {
   reading: PhotoReading;
   /** The Maps button needs the link typed into the form, so it is offered for new gyms only. */
   maps: { name: string; city: string; mapsLink: string } | null;
-  /** Ticks what the photos showed and returns how many boxes that added. */
+  /** Ticks what the photos or website showed and returns how many boxes that added. */
   onResult: (result: PretickResponse) => number;
 }
 
@@ -29,6 +29,35 @@ async function shrink(file: File): Promise<Blob | null> {
   }
 }
 
+const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+
+/** What to tell the person after a website read: what was read, and why nothing was ticked if nothing was. */
+function websiteMessage(data: PretickResponse, added: number): string {
+  const site = data.website;
+  const gym = data.placeName || 'this gym';
+  if (!site) return 'The website could not be read. Tick the list by hand.';
+  switch (site.result) {
+    case 'no_website':
+      return `Google Maps lists no website for ${gym}. Tick the list by hand, or start from photos.`;
+    case 'whole_chain':
+      return `${site.page} describes the whole chain, not this branch, so nothing was ticked.`;
+    case 'other_location':
+      return `${site.page} is about a different branch, so nothing was ticked.`;
+    case 'unclear':
+      return `Could not confirm that ${site.page} is about this branch, so nothing was ticked.`;
+    case 'robots':
+      return `${site.page} asks not to be read automatically. Tick the list by hand.`;
+    case 'unreachable':
+      return `${site.page} could not be opened. Tick the list by hand.`;
+    case 'failed':
+      return `${site.page} could not be read right now. Tick the list by hand.`;
+    case 'read':
+      if (data.items.length === 0) return `Read ${site.page}, but it names no equipment. Tick the list by hand.`;
+      if (added === 0) return `Read ${site.page}, but found nothing new to tick.`;
+      return `Ticked ${plural(added, 'item', 'items')} from ${site.page}. A website can be out of date: check each one before you publish.`;
+  }
+}
+
 export function PhotoPanel({ reading, maps, onResult }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -46,6 +75,18 @@ export function PhotoPanel({ reading, maps, onResult }: Props) {
         return;
       }
       const added = onResult(data);
+      if (data.source === 'website') {
+        setMessage(websiteMessage(data, added));
+        const notes: string[] = [];
+        if (data.website?.result === 'read' && data.website.evidence) {
+          notes.push(`Matched to ${data.placeName || 'this branch'} by: “${data.website.evidence}”.`);
+        }
+        if (data.unknownItems.length > 0) {
+          notes.push(`Also mentioned, but not on the list yet: ${data.unknownItems.slice(0, 6).join('; ')}.`);
+        }
+        setExtra(notes.join(' '));
+        return;
+      }
       const from = data.placeName ? ` of ${data.placeName} on Google Maps` : '';
       const photos = `${data.photosRead} ${data.photosRead === 1 ? 'photo' : 'photos'}${from}`;
       if (data.photosRead === 0) {
@@ -104,13 +145,42 @@ export function PhotoPanel({ reading, maps, onResult }: Props) {
     await read(body, 'Finding the gym on Google Maps and reading its photos. This can take a minute.');
   }
 
+  async function readWebsite() {
+    if (!maps) return;
+    const body = new FormData();
+    body.set('source', 'website');
+    body.set('mapsLink', maps.mapsLink);
+    body.set('name', maps.name);
+    body.set('city', maps.city);
+    await read(body, "Finding the gym's website and reading it. This can take half a minute.");
+  }
+
   if (!reading.upload && !reading.maps) return null;
 
   return (
     <section className="form-section" aria-labelledby="photos-heading">
-      <h2 id="photos-heading">Start from photos</h2>
-      <p>Optional. Photos can tick the list for you. You then correct it, because photos miss things.</p>
+      <h2 id="photos-heading">Get a head start</h2>
+      <p>
+        Optional. The gym&apos;s website or photos can tick the list for you. You then correct it, because both miss
+        things.
+      </p>
       <div className="photo-actions">
+        {reading.maps && maps && (
+          <div>
+            <button
+              type="button"
+              className="button button-quiet"
+              onClick={readWebsite}
+              disabled={busy || maps.mapsLink.trim() === ''}
+            >
+              Read the gym&apos;s website
+            </button>
+            <span className="field-hint">
+              Uses the website on the gym&apos;s Google Maps listing. For a chain, only this branch&apos;s own page
+              counts.
+            </span>
+          </div>
+        )}
         {reading.maps && maps && (
           <div>
             <button

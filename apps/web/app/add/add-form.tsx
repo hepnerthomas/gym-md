@@ -41,7 +41,7 @@ export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Pro
   const [ticked, setTicked] = useState<Record<string, Ticked>>(initial);
   const [filter, setFilter] = useState('');
   // Boxes ticked by photo reading that the person has not touched yet.
-  const [suggested, setSuggested] = useState<Set<string>>(new Set());
+  const [suggested, setSuggested] = useState<Map<string, 'photos' | 'website'>>(new Map());
   const [placeId, setPlaceId] = useState('');
   const tickedRef = useRef(ticked);
   tickedRef.current = ticked;
@@ -79,12 +79,12 @@ export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Pro
   const touched = (id: string) =>
     setSuggested((current) => {
       if (!current.has(id)) return current;
-      const next = new Set(current);
+      const next = new Map(current);
       next.delete(id);
       return next;
     });
 
-  /** Ticks what the photos showed, leaving alone anything the person already ticked. */
+  /** Ticks what the photos or website showed, leaving alone anything the person already ticked. */
   function applyPhotos(result: PretickResponse): number {
     const next = { ...tickedRef.current };
     const added: string[] = [];
@@ -94,7 +94,8 @@ export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Pro
       added.push(item.equipmentId);
     }
     setTicked(next);
-    setSuggested((current) => new Set([...current, ...added]));
+    const from = result.source === 'website' ? 'website' : 'photos';
+    setSuggested((current) => new Map([...current, ...added.map((id) => [id, from] as const)]));
     setOpen((current) => {
       const categories = new Set(current);
       for (const item of equipment) if (added.includes(item.id)) categories.add(item.category);
@@ -242,7 +243,7 @@ export function AddGymForm({ gym, initial, initialPeakTimes, photoReading }: Pro
                         onChange={(event) => toggle(item, event.target.checked)}
                       />
                       <span className="item-name">{item.name}</span>
-                      {value && suggested.has(item.id) && <span className="item-tag">from photos</span>}
+                      {value && suggested.has(item.id) && <span className="item-tag">from {suggested.get(item.id)}</span>}
                     </label>
                     {value && (item.countable || item.attributes.length > 0) && (
                       <div className="item-controls">

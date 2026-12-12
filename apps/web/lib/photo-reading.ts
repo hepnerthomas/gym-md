@@ -25,8 +25,23 @@ export interface PretickResponse {
   unknownItems: string[];
   photosRead: number;
   photosFailed: number;
-  source: 'upload' | 'maps';
-  /** Maps only: the matched place, shown so the person can confirm it is their gym. */
+  source: 'upload' | 'maps' | 'website';
+  /** Maps and website: the matched place, shown so the person can confirm it is their gym. */
   placeId?: string;
   placeName?: string;
+  /** Website only: which page was read and whether it turned out to be about this branch. */
+  website?: WebsiteOutcome;
+}
+
+export interface WebsiteOutcome {
+  /** The page read, without its scheme or query string; empty when Google lists no website. */
+  page: string;
+  /**
+   * `read`: the pages are about this branch and were read. `whole_chain`,
+   * `other_location` and `unclear` mean the site was reached but nothing was
+   * taken from it, because it could not be tied to this branch.
+   */
+  result: 'read' | 'no_website' | 'whole_chain' | 'other_location' | 'unclear' | 'robots' | 'unreachable' | 'failed';
+  /** What on the page tied it to this branch, for the person to check. */
+  evidence: string;
 }

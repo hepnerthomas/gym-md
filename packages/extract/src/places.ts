@@ -157,3 +157,91 @@ export async function placeSummary(
   if (found && lookup.name && !sameGym(lookup.name, found.name)) return null;
   return found;
 }
+
+/** What identifies one branch: enough to tell its page from another branch's. Used for one request and not stored. */
+export interface Branch {
+  placeId: string;
+  name: string;
+  address: string;
+  /** The website Google lists for this place. For a chain this is usually the branch's own page. */
+  websiteUrl: string | null;
+  postalCode: string | null;
+  /** Neighbourhood names, most local useful name first; the city only when there is nothing finer. */
+  areas: string[];
+  /** The street's name, long and short forms ("80 Feet Road", "80 Feet Rd"). */
+  streets: string[];
+  /** The phone number's digits, without spaces or country prefix handling. */
+  phoneDigits: string | null;
+}
+
+interface AddressComponent {
+  longText?: string;
+  shortText?: string;
+  types?: string[];
+}
+
+/**
+ * Finds a gym with a Text Search and returns what identifies that branch,
+ * including the website Google lists for it. Returns null when nothing matches.
+ */
+export async function placeBranch(
+  query: PlaceQuery,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  /** Override for tests that run a stand-in Places server. */
+  baseUrl: string = PLACES,
+): Promise<Branch | null> {
+  const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const body: Record<string, unknown> = { textQuery: query.text, pageSize: 1, languageCode: 'en' };
+  if (query.near) {
+    body.locationBias = {
+      circle: { center: { latitude: query.near.lat, longitude: query.near.lng }, radius: 2000 },
+    };
+  }
+  const search = await fetchImpl(`${api}/places:searchText`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask':
+        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!search.ok) throw new PlacesError(search.status, `Places search failed with HTTP ${search.status}`);
+  const data = (await search.json()) as {
+    places?: {
+      id?: string;
+      displayName?: { text?: string };
+      websiteUri?: string;
+      formattedAddress?: string;
+      addressComponents?: AddressComponent[];
+      nationalPhoneNumber?: string;
+    }[];
+  };
+  const place = data.places?.[0];
+  if (!place?.id) return null;
+
+  const parts = place.addressComponents ?? [];
+  const named = (type: string): string[] =>
+    parts
+      .filter((part) => part.types?.includes(type))
+      .flatMap((part) => [part.longText, part.shortText])
+      .filter((text): text is string => !!text);
+  const unique = (values: string[]): string[] => [...new Set(values)];
+
+  const neighbourhoods = unique([...named('sublocality_level_1'), ...named('neighborhood')]);
+  const website = place.websiteUri && /^https?:\/\//i.test(place.websiteUri) ? place.websiteUri : null;
+  const phone = (place.nationalPhoneNumber ?? '').replace(/\D+/g, '');
+  return {
+    placeId: place.id,
+    name: place.displayName?.text ?? '',
+    address: place.formattedAddress ?? '',
+    websiteUrl: website,
+    postalCode: named('postal_code')[0] ?? null,
+    areas: neighbourhoods.length > 0 ? neighbourhoods : unique(named('locality')),
+    streets: unique(named('route')),
+    phoneDigits: phone.length >= 8 ? phone : null,
+  };
+}

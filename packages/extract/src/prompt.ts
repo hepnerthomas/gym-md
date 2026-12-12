@@ -3,7 +3,8 @@ import { CATEGORIES, CATEGORY_LABELS, equipment } from '@gymmd/taxonomy';
 /** Bump when the prompt or the output schema changes, so runs can be compared. */
 export const PROMPT_VERSION = '2026-12-10.1';
 
-function taxonomyBlock(): string {
+/** The whole equipment list as the model reads it: one line per id, grouped by category. */
+export function taxonomyBlock(): string {
   const lines: string[] = [];
   for (const category of CATEGORIES) {
     lines.push(`# ${CATEGORY_LABELS[category]}`);
