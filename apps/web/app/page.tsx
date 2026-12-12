@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { countGyms, getDb, getGymRecord, listRecentGyms, renderGymMarkdown } from '@gymmd/db';
 import { FilePreview } from '@/components/file-preview';
+import { AiLinkButton } from '@/components/ai-link';
 import { GymCard } from '@/components/gym-card';
 import { requestOrigin } from '@/lib/site';
 
@@ -34,6 +35,8 @@ function excerpt(markdown: string, maxLines: number): string {
 export default async function HomePage() {
   await connection();
   const site = await requestOrigin();
+  // What the button copies: a sentence for an assistant, pointing at the guide written for it.
+  const ask = `Use the gym directory at ${site}/llms.txt to find me a gym, or to plan workouts for the gym I name. Here is what I need: `;
   const db = getDb();
   const [total, recent] = await Promise.all([countGyms(db), listRecentGyms(db, 3)]);
   const newest = recent[0] ? await getGymRecord(db, recent[0].slug) : null;
@@ -47,15 +50,14 @@ export default async function HomePage() {
           </h1>
           <p className="lead">
             One file that lists what is actually on the gym floor: the racks, the machines, how heavy the dumbbells
-            go. Paste it into Claude and the workout it writes is one you can do at your gym.
+            go. Give the link to your AI and it finds the gym that fits you, or plans workouts you can do at yours.
           </p>
           <p className="actions">
-            <Link className="button" href="/gyms">
-              Find a gym
-            </Link>
-            <Link className="button button-quiet" href="/add">
-              Add your gym
-            </Link>
+            <AiLinkButton text={ask} />
+          </p>
+          <p className="actions actions-secondary">
+            <Link href="/gyms">Browse the gyms</Link>
+            <Link href="/add">Add your gym</Link>
           </p>
           <p className="hero-count">
             {total === 0
@@ -78,31 +80,27 @@ export default async function HomePage() {
         <h2 id="how-heading">How it works</h2>
         <ol className="steps">
           <li>
-            <h3>Find your gym</h3>
-            <p>Search the directory. If your gym is not there, add it: paste its Google Maps link, and add photos if you have them.</p>
+            <h3>Copy the link</h3>
+            <p>
+              One link covers every gym here: <code>{site}/llms.txt</code>. The button above copies it with a line
+              telling your AI what it is.
+            </p>
           </li>
           <li>
-            <h3>Copy its file into Claude</h3>
-            <p>Every gym page has a Copy for Claude button. It copies the whole equipment list in one go.</p>
+            <h3>Tell your AI what you need</h3>
+            <p>
+              “Find me a gym in Koramangala with a hack squat and a sauna.” “Plan four days a week at my gym.” It
+              reads the equipment lists and answers from them, so nothing it suggests needs a machine the gym lacks.
+            </p>
           </li>
           <li>
-            <h3>Ask for a workout</h3>
-            <p>Claude plans around the equipment in the file, so no exercise needs a machine your gym does not have.</p>
+            <h3>Not listed? Add it</h3>
+            <p>
+              Paste the gym&apos;s Google Maps link, and add photos if you have them. Its list is live in under a
+              minute.
+            </p>
           </li>
         </ol>
-      </section>
-
-      <section className="band" aria-labelledby="ai-heading">
-        <h2 id="ai-heading">Or give your AI the link</h2>
-        <p className="band-lead">
-          Paste <code>{site}</code> into Claude or ChatGPT and say what you need: “Find me a gym in Koramangala with a
-          hack squat and a sauna.” The whole directory is written to be read by an assistant, so it can look through
-          every gym for you.
-        </p>
-        <p className="fineprint">
-          For assistants: start at <a href="/llms.txt">{site}/llms.txt</a>. Every gym and what it has is in{' '}
-          <a href="/gyms.md">{site}/gyms.md</a>.
-        </p>
       </section>
 
       {recent.length > 0 && (

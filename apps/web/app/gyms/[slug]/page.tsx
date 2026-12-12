@@ -12,7 +12,8 @@ import {
   renderGymMarkdown,
   whereLine,
 } from '@gymmd/db';
-import { FRESHNESS_LABELS, VERIFICATION_LABELS, formatDate, siteUrl } from '@/lib/site';
+import { FRESHNESS_LABELS, VERIFICATION_LABELS, formatDate, requestOrigin, siteUrl } from '@/lib/site';
+import { AiLinkButton } from '@/components/ai-link';
 import { CopyButton } from './copy-button';
 import { GooglePlace } from './google-place';
 
@@ -46,6 +47,7 @@ export default async function GymPage({ params, searchParams }: Props) {
   const { gym } = record;
   const published = (await searchParams).published !== undefined;
   const coverage = coverageOf(record);
+  const origin = await requestOrigin();
   const markdown = renderGymMarkdown(record, { siteUrl: siteUrl() });
   const groups = groupByCategory(record.equipment);
   const hours = hoursRows(gym.hoursJson);
@@ -117,6 +119,12 @@ export default async function GymPage({ params, searchParams }: Props) {
 
       <div className="actions">
         <CopyButton text={`${COPY_FOR_CLAUDE_PREAMBLE}\n\n${markdown}`} />
+      </div>
+      <div className="actions actions-ai">
+        <AiLinkButton
+          quiet
+          text={`This is the equipment at my gym, ${gym.name}: ${origin}/gyms/${gym.slug}.md (how to read it: ${origin}/llms.txt). Plan my workouts around it. `}
+        />
       </div>
       <p className="actions actions-secondary">
         <a href={`/gyms/${gym.slug}.md`} download={`${gym.slug}.md`}>

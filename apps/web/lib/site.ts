@@ -31,22 +31,6 @@ export const FRESHNESS_LABELS: Record<Freshness, string> = {
   stale: 'Updated 6+ months ago',
 };
 
-/** Equipment people most often choose a gym by, offered as filters in the directory. */
-export const FILTER_EQUIPMENT = [
-  'squat_rack',
-  'deadlift_platform',
-  'bench_press_station',
-  'smith_machine',
-  'leg_press',
-  'hack_squat',
-  'cable_crossover',
-  'lat_pulldown',
-  'sled',
-  'kettlebells',
-  'rowing_machine',
-  'sauna',
-] as const;
-
 export function formatDate(date: Date): string {
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }

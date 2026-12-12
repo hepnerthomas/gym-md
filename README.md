@@ -68,7 +68,7 @@ Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 | Address | What it is |
 | --- | --- |
 | `/` | What GYM.md is, with the newest gym's file |
-| `/gyms` | Directory: search by name or area, filter by city and by equipment a gym must have |
+| `/gyms` | Directory: a Copy link for your AI button, and search by name, area and city. Equipment filters are for assistants (`?has=` still works) and are not shown to people |
 | `/gyms/<slug>` | A gym's equipment, Copy for Claude, Download GYM.md, Update this gym, and its live Google Maps rating and hours when a Google key is set |
 | `/gyms/<slug>.md`, `/gyms/<slug>.json` | The raw file and its JSON form |
 | `/add` | Add a gym from its Google Maps link; `/add?gym=<slug>` updates one with the checklist, starting from its current list |
@@ -155,8 +155,8 @@ and up to ten Places photos (about 10 cents beyond the free monthly allowance), 
 `PHOTO_READS_PER_DAY` (default 100) caps model reads site-wide; a publish uses up to three.
 `EXTRACTION_MODEL=claude-sonnet-5-5` halves the model cost.
 
-The gym's name, city and area are stored from its Google Maps listing. Google's terms allow storing
-only the place id, so this is the same kind of decision as reading Maps photos, described below.
+The gym's name, city and area are stored from its Google Maps listing, and every gym page links
+back to the gym on Google Maps.
 
 ## Photo reading
 
@@ -175,14 +175,9 @@ are merged across photos: the count is the most seen in any one photo, never the
 is less than 0.4 sure of are left unticked. A batch that returns an unusable answer is retried once.
 
 For Google Maps photos stricter rules apply: they only show that something is
-there, so every count is 1 and confidence is capped at 0.6. The photos are downloaded into memory
+there, so no count is kept and confidence is capped at 0.6. The photos are downloaded into memory
 for the one model call and then dropped: they are never written to disk, stored or served by this
-site. The only Places value stored is the place id.
-
-Google's Places policies say "Don't create content based on Google Maps Content" and restrict
-storing Places content other than the place id. An equipment list derived from Places photos is
-arguably such content, even after a person has confirmed it. Setting `GOOGLE_MAPS_API_KEY` is a
-decision to accept that; the upload route has no such issue.
+site.
 
 Every read is recorded in `extraction_runs` with its token counts and cost, and
 `PHOTO_READS_PER_DAY` (default 100) caps reads site-wide. `EXTRACTION_MODEL` picks the model
@@ -353,8 +348,8 @@ With `GOOGLE_MAPS_API_KEY` set, a gym's page shows its Google rating, review cou
 open now and today's hours, with a link to its reviews on Google Maps. The browser asks
 `/api/gyms/<slug>/google` after the page loads; the page itself never waits on Google.
 
-- **Nothing is stored.** Google allows keeping the place id and nothing else, so every view is a
-  fresh request and the rating and hours are not part of `GYM.md`.
+- **Nothing is stored.** Every view is a fresh request, so the rating and hours are always current,
+  and they are not part of `GYM.md`.
 - **One paid request per view.** Place Details when the gym's place id is known, otherwise a Text
   Search for its name and address. Both bill as Places "Enterprise" requests (rating and opening
   hours are Enterprise fields). Review text is not requested: it bills at a higher rate and comes

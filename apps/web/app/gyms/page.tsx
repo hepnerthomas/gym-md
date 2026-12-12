@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { getDb, listCities, listGymSummaries } from '@gymmd/db';
 import { getEquipment, isEquipmentId } from '@gymmd/taxonomy';
+import { AiLinkButton } from '@/components/ai-link';
 import { GymCard } from '@/components/gym-card';
-import { FILTER_EQUIPMENT } from '@/lib/site';
+import { requestOrigin } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Gyms',
-  description: 'Search gyms by name, city and the equipment they have.',
+  description: 'Every listed gym. Give the link to your AI and tell it what you need, or search by name and city.',
 };
 
 type Search = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -25,18 +26,28 @@ export default async function GymsPage({ searchParams }: { searchParams: Search 
   const [gyms, cities] = await Promise.all([listGymSummaries(db, { q, city, has }), listCities(db)]);
   const filtered = q !== '' || city !== '' || has.length > 0;
 
-  const href = (nextHas: string[]): string => {
-    const query = new URLSearchParams();
-    if (q) query.set('q', q);
-    if (city) query.set('city', city);
-    if (nextHas.length > 0) query.set('has', nextHas.join(','));
-    const text = query.toString();
-    return text ? `/gyms?${text}` : '/gyms';
-  };
+  // What the button copies: a sentence for an assistant, pointing at the guide written for it.
+  const site = await requestOrigin();
+  const ask =
+    `Use the gym directory at ${site}/llms.txt to find me a gym${city ? ` in ${city}` : ''}. ` +
+    (city ? `The gyms there are listed at ${site}/gyms.md?city=${encodeURIComponent(city)} . ` : '') +
+    'Here is what I need: ';
 
   return (
     <main className="page">
       <h1 className="page-title">Gyms</h1>
+
+      <section className="ai-ask" aria-labelledby="ai-ask-heading">
+        <h2 id="ai-ask-heading">Let your AI find it</h2>
+        <p>
+          Copy the link, paste it into Claude or ChatGPT, and say what you need: “a gym near Koramangala with a hack
+          squat and a sauna”. It reads every gym&apos;s equipment and picks the ones that fit.
+        </p>
+        <p className="actions">
+          <AiLinkButton text={ask} />
+        </p>
+        <p className="ai-ask-link">{site}/llms.txt</p>
+      </section>
 
       <form className="search" action="/gyms" method="get" role="search">
         <label className="field">
@@ -60,31 +71,13 @@ export default async function GymsPage({ searchParams }: { searchParams: Search 
         </button>
       </form>
 
-      <div className="chips" role="group" aria-label="Must have">
-        <span className="chips-label">Must have</span>
-        {FILTER_EQUIPMENT.map((id) => {
-          const on = has.includes(id);
-          return (
-            <Link
-              key={id}
-              href={href(on ? has.filter((x) => x !== id) : [...has, id])}
-              className={on ? 'chip chip-on' : 'chip'}
-              aria-pressed={on}
-              role="button"
-              scroll={false}
-            >
-              {getEquipment(id)?.name ?? id}
-            </Link>
-          );
-        })}
-      </div>
-
       <p className="result-count" aria-live="polite">
         {gyms.length} {gyms.length === 1 ? 'gym' : 'gyms'}
         {filtered && (
           <>
             {' '}
-            match. <Link href="/gyms">Clear filters</Link>
+            match{has.length > 0 && `, with ${has.map((id) => getEquipment(id)?.name ?? id).join(', ')}`}.{' '}
+            <Link href="/gyms">Show all gyms</Link>
           </>
         )}
       </p>
