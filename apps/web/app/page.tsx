@@ -77,7 +77,7 @@ export default async function HomePage() {
         <ol className="steps">
           <li>
             <h3>Find your gym</h3>
-            <p>Search the directory. If your gym is not there, add it: paste its Google Maps link and tick what it has.</p>
+            <p>Search the directory. If your gym is not there, add it: paste its Google Maps link, and add photos if you have them.</p>
           </li>
           <li>
             <h3>Copy its file into Claude</h3>

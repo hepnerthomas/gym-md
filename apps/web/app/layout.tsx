@@ -44,8 +44,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div id="main">{children}</div>
         <footer className="site-footer">
           <p>
-            Every list on GYM.md was ticked off by someone who trains there. Equipment moves, so check the date on
-            the file.
+            Lists come from people who train at the gym, or are read from photos and marked as unchecked until
+            someone confirms them. Equipment moves, so check the date on the file.
           </p>
           <p>
             <Link href="/gyms">Gyms</Link> · <Link href="/add">Add your gym</Link> ·{' '}

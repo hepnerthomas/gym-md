@@ -5,7 +5,7 @@ and an assistant like Claude can plan a workout from it.
 
 ## Add your gym
 
-The quick way is the form on the site: paste the gym's Google Maps link and tick what it has.
+The quick way is the form on the site: paste the gym's Google Maps link, add photos or a video if you have them, and publish.
 
 To write a file by hand, copy [TEMPLATE.md](TEMPLATE.md) and follow these rules:
 

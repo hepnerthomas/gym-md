@@ -8,7 +8,7 @@ export function GymCard({ gym }: { gym: GymSummary }) {
       <Link href={`/gyms/${gym.slug}`} className="gym-card-link">
         <span className="gym-card-file">{gym.slug}.md</span>
         <span className="gym-card-name">{gym.name}</span>
-        <span className="gym-card-address">{gym.address}</span>
+        <span className="gym-card-address">{[gym.address, gym.city].filter(Boolean).join(', ')}</span>
         <span className="tags">
           <span className={`tag tag-${gym.verification}`}>{VERIFICATION_LABELS[gym.verification]}</span>
           <span className={`tag tag-${gym.freshness}`}>{FRESHNESS_LABELS[gym.freshness]}</span>

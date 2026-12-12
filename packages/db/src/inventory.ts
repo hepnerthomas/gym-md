@@ -8,6 +8,10 @@ export interface InventoryItemInput {
   equipmentId: string;
   count: number;
   attributes: Attributes;
+  /** Only for a list nobody has checked yet: how sure the reader was, from 0 to 1. */
+  confidence?: number;
+  /** Only for a list nobody has checked yet: the item was seen, but not how many. */
+  countUnknown?: boolean;
 }
 
 /** Checks a checklist against the taxonomy. Empty means valid. */

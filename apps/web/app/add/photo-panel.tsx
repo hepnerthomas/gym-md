@@ -1,44 +1,43 @@
 'use client';
 
 import { useState, type ChangeEvent } from 'react';
-import { MAX_PHOTOS, type PhotoReading, type PretickResponse } from '@/lib/photo-reading';
+import { prepareMedia } from '@/lib/media';
+import { MAX_PHOTOS, type PretickResponse } from '@/lib/photo-reading';
 
 interface Props {
-  reading: PhotoReading;
-  /** The Maps button needs the link typed into the form, so it is offered for new gyms only. */
-  maps: { name: string; city: string; mapsLink: string } | null;
-  /** Ticks what the photos or website showed and returns how many boxes that added. */
+  /** Ticks what the photos showed and returns how many boxes that added. */
   onResult: (result: PretickResponse) => number;
 }
 
-const LONGEST_EDGE = 1568;
+const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
-/** Shrinks a photo in the browser so uploads stay small and no full-size original leaves the phone. */
-async function shrink(file: File): Promise<Blob | null> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, LONGEST_EDGE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-  } catch {
-    return null; // not a picture this browser can open
-  }
-}
-
-export function PhotoPanel({ reading, maps, onResult }: Props) {
+/**
+ * Beside the checklist: photos or a video of the gym floor tick boxes for the
+ * person, who then corrects them. Photos are shrunk and videos turned into
+ * still frames in the browser; nothing is kept after it has been read.
+ */
+export function PhotoPanel({ onResult }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [extra, setExtra] = useState('');
 
-  async function read(body: FormData, waiting: string) {
+  async function read(event: ChangeEvent<HTMLInputElement>) {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = '';
+    if (files.length === 0) return;
     setBusy(true);
-    setMessage(waiting);
     setExtra('');
+    setMessage('Preparing your photos and videos.');
     try {
+      const { images } = await prepareMedia(files, MAX_PHOTOS);
+      if (images.length === 0) {
+        setMessage('Those files could not be opened on this device. Try JPEG or PNG photos.');
+        return;
+      }
+      setMessage(`Reading ${plural(images.length, 'picture', 'pictures')}. This can take a minute.`);
+      const body = new FormData();
+      body.set('source', 'upload');
+      images.forEach((image, index) => body.append('photos', image, `photo-${index}.jpg`));
       const response = await fetch('/api/pretick', { method: 'POST', body });
       const data = (await response.json()) as PretickResponse & { error?: string };
       if (!response.ok) {
@@ -46,21 +45,12 @@ export function PhotoPanel({ reading, maps, onResult }: Props) {
         return;
       }
       const added = onResult(data);
-      const from = data.placeName ? ` of ${data.placeName} on Google Maps` : '';
-      const photos = `${data.photosRead} ${data.photosRead === 1 ? 'photo' : 'photos'}${from}`;
-      if (data.photosRead === 0) {
-        setMessage(
-          data.placeName
-            ? `${data.placeName} has no public photos on Google Maps. Tick the list by hand.`
-            : 'None of the photos could be read. Tick the list by hand.',
-        );
-      } else if (added === 0) {
-        setMessage(`Read ${photos}, but found nothing new to tick. Tick the list by hand.`);
-      } else {
-        setMessage(
-          `Ticked ${added} ${added === 1 ? 'item' : 'items'} from ${photos}. Check each one before you publish.`,
-        );
-      }
+      const seen = plural(data.photosRead, 'picture', 'pictures');
+      setMessage(
+        added === 0
+          ? `Read ${seen}, but found nothing new to tick.`
+          : `Ticked ${plural(added, 'item', 'items')} from ${seen}. Check each one before you publish.`,
+      );
       if (data.unknownItems.length > 0) {
         setExtra(`Also spotted, but not on the list yet: ${data.unknownItems.slice(0, 6).join('; ')}.`);
       }
@@ -71,66 +61,19 @@ export function PhotoPanel({ reading, maps, onResult }: Props) {
     }
   }
 
-  async function readUploads(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])].slice(0, MAX_PHOTOS);
-    event.target.value = '';
-    if (files.length === 0) return;
-    setBusy(true);
-    setMessage('Preparing your photos.');
-    const body = new FormData();
-    body.set('source', 'upload');
-    let kept = 0;
-    for (const file of files) {
-      const small = await shrink(file);
-      if (small) {
-        body.append('photos', small, `photo-${kept++}.jpg`);
-      }
-    }
-    if (kept === 0) {
-      setBusy(false);
-      setMessage('Those files could not be opened as photos. Try JPEG or PNG.');
-      return;
-    }
-    await read(body, `Reading ${kept} ${kept === 1 ? 'photo' : 'photos'}. This can take a minute.`);
-  }
-
-  async function readMaps() {
-    if (!maps) return;
-    const body = new FormData();
-    body.set('source', 'maps');
-    body.set('mapsLink', maps.mapsLink);
-    body.set('name', maps.name);
-    body.set('city', maps.city);
-    await read(body, 'Finding the gym on Google Maps and reading its photos. This can take a minute.');
-  }
-
-  if (!reading.upload && !reading.maps) return null;
-
   return (
     <section className="form-section" aria-labelledby="photos-heading">
-      <h2 id="photos-heading">Start from photos</h2>
-      <p>Optional. Photos can tick more of the list for you. You then correct it, because photos miss things.</p>
+      <h2 id="photos-heading">Start from photos or a video</h2>
+      <p>Optional. They tick the list for you; you then correct it, because a camera misses things.</p>
       <div className="photo-actions">
-        {reading.maps && maps && (
-          <div>
-            <button
-              type="button"
-              className="button button-quiet"
-              onClick={readMaps}
-              disabled={busy || maps.mapsLink.trim() === ''}
-            >
-              Read the Google Maps photos
-            </button>
-            <span className="field-hint">Uses the link above. Public photos show little, so expect a short list.</span>
-          </div>
-        )}
-        {reading.upload && (
-          <label className="field">
-            <span>Your own photos of the gym floor (up to {MAX_PHOTOS})</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={readUploads} disabled={busy} />
-            <span className="field-hint">Photos are read once and not kept.</span>
-          </label>
-        )}
+        <label className="field">
+          <span>Photos or a walk-through video of the gym floor</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp,video/*" multiple onChange={read} disabled={busy} />
+          <span className="field-hint">
+            Up to {MAX_PHOTOS} pictures are read; a video is sampled for still frames on your device and is not uploaded.
+            Nothing is kept.
+          </span>
+        </label>
       </div>
       <p className="photo-status" role="status" data-busy={busy}>
         {message}

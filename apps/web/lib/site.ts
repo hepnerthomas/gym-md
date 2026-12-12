@@ -8,13 +8,13 @@ export function siteUrl(): string {
 export const VERIFICATION_LABELS: Record<Verification, string> = {
   owner_verified: 'Owner verified',
   member_verified: 'Member verified',
-  unverified: 'From public photos, unverified',
+  unverified: 'Partial list, not yet checked',
 };
 
 export const FRESHNESS_LABELS: Record<Freshness, string> = {
-  fresh: 'Checked recently',
-  aging: 'Checked 3+ months ago',
-  stale: 'Checked 6+ months ago',
+  fresh: 'Updated recently',
+  aging: 'Updated 3+ months ago',
+  stale: 'Updated 6+ months ago',
 };
 
 /** Equipment people most often choose a gym by, offered as filters in the directory. */

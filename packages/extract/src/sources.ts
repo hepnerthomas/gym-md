@@ -141,29 +141,44 @@ export async function googlePlacePhotos(
     placeId: place.id,
     displayName: place.displayName?.text ?? '',
     exact,
-    async photos(limit) {
-      const lookups = names.slice(0, limit).map(async (name): Promise<Photo | null> => {
-        const url = `${api}/${name}/media?maxWidthPx=${LONGEST_EDGE}&maxHeightPx=${LONGEST_EDGE}&skipHttpRedirect=true`;
-        const response = await fetchImpl(url, {
-          headers: { 'X-Goog-Api-Key': apiKey },
-          signal: AbortSignal.timeout(15_000),
-        });
-        if (!response.ok) return null;
-        const media = (await response.json()) as { photoUri?: string };
-        if (!media.photoUri) return null;
-        // The link needs no key, so the key is not sent on to the image host.
-        try {
-          const image = await fetchImpl(media.photoUri, { signal: AbortSignal.timeout(20_000) });
-          const mediaType = image.headers.get('content-type')?.split(';')[0]?.trim();
-          if (!image.ok || !isMediaType(mediaType)) return null;
-          const bytes = Buffer.from(await image.arrayBuffer());
-          if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) return null;
-          return { kind: 'bytes', mediaType, base64: bytes.toString('base64') };
-        } catch {
-          return null; // one unreachable photo should not sink the rest
-        }
-      });
-      return (await Promise.all(lookups)).filter((photo): photo is Photo => photo !== null);
-    },
+    photos: (limit) => fetchPlacePhotos(names, limit, apiKey, fetchImpl, api),
   };
+}
+
+/**
+ * Downloads a place's photos into memory, already sized for the model, and
+ * hands them on as bytes: nothing is written to disk, stored or served. (The
+ * model cannot be given the photo links instead; it is not always able to
+ * fetch them.) `names` are the photo resource names a Places search returned.
+ */
+export async function fetchPlacePhotos(
+  names: string[],
+  limit: number,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  baseUrl: string = PLACES,
+): Promise<Photo[]> {
+  const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const lookups = names.slice(0, limit).map(async (name): Promise<Photo | null> => {
+    const url = `${api}/${name}/media?maxWidthPx=${LONGEST_EDGE}&maxHeightPx=${LONGEST_EDGE}&skipHttpRedirect=true`;
+    const response = await fetchImpl(url, {
+      headers: { 'X-Goog-Api-Key': apiKey },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    const media = (await response.json()) as { photoUri?: string };
+    if (!media.photoUri) return null;
+    // The link needs no key, so the key is not sent on to the image host.
+    try {
+      const image = await fetchImpl(media.photoUri, { signal: AbortSignal.timeout(20_000) });
+      const mediaType = image.headers.get('content-type')?.split(';')[0]?.trim();
+      if (!image.ok || !isMediaType(mediaType)) return null;
+      const bytes = Buffer.from(await image.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > MAX_PHOTO_BYTES) return null;
+      return { kind: 'bytes', mediaType, base64: bytes.toString('base64') };
+    } catch {
+      return null; // one unreachable photo should not sink the rest
+    }
+  });
+  return (await Promise.all(lookups)).filter((photo): photo is Photo => photo !== null);
 }

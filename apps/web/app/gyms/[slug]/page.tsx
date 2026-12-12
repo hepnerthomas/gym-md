@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import {
   COPY_FOR_CLAUDE_PREAMBLE,
   attributePhrases,
+  coverageOf,
   getDb,
   getGymRecord,
   groupByCategory,
@@ -36,6 +37,7 @@ export default async function GymPage({ params, searchParams }: Props) {
 
   const { gym } = record;
   const published = (await searchParams).published !== undefined;
+  const coverage = coverageOf(record);
   const markdown = renderGymMarkdown(record, { siteUrl: siteUrl() });
   const groups = groupByCategory(record.equipment);
   const hours = hoursRows(gym.hoursJson);
@@ -44,7 +46,9 @@ export default async function GymPage({ params, searchParams }: Props) {
     <main className="page">
       {published && (
         <p className="notice" role="status">
-          Published. This is your gym&apos;s file. Copy it into Claude and ask for a workout.
+          {coverage === 'checked'
+            ? 'Published. This is your gym’s file. Copy it into Claude and ask for a workout.'
+            : 'Published as a first draft. Check the list below and correct anything that is wrong or missing.'}
         </p>
       )}
 
@@ -52,11 +56,11 @@ export default async function GymPage({ params, searchParams }: Props) {
         <Link href="/gyms">Gyms</Link> / {gym.city}
       </p>
       <h1 className="page-title">{gym.name}</h1>
-      <p className="lead">{gym.address}</p>
+      <p className="lead">{[gym.address, gym.city].filter(Boolean).join(', ')}</p>
       <p className="tags">
         <span className={`tag tag-${gym.verification}`}>{VERIFICATION_LABELS[gym.verification]}</span>
         <span className={`tag tag-${gym.freshness}`}>{FRESHNESS_LABELS[gym.freshness]}</span>
-        {record.lastVerified && <span className="tag tag-plain">Last checked {formatDate(record.lastVerified)}</span>}
+        {record.lastVerified && <span className="tag tag-plain">{coverage === 'checked' ? 'Last checked' : 'Read'} {formatDate(record.lastVerified)}</span>}
         {record.contributors > 0 && (
           <span className="tag tag-plain">
             {record.contributors} {record.contributors === 1 ? 'contribution' : 'contributions'}
@@ -64,6 +68,27 @@ export default async function GymPage({ params, searchParams }: Props) {
         )}
       </p>
       {process.env.GOOGLE_MAPS_API_KEY && <GooglePlace slug={gym.slug} />}
+
+      {coverage !== 'checked' && (
+        <aside className="limited" aria-label="How complete this list is">
+          <p className="limited-title">{coverage === 'public_only' ? 'Limited listing' : 'Unchecked listing'}</p>
+          {coverage === 'public_only' ? (
+            <p>
+              This list only covers what is visible in the gym&apos;s public Google Maps photos and on its website.
+              Those show a small part of the floor, so the gym certainly has more than is listed here. Nobody who
+              trains there has checked it yet.
+            </p>
+          ) : (
+            <p>
+              This list was read from a member&apos;s photos and nobody has checked it yet. Items and counts may be
+              off, and anything out of shot is missing.
+            </p>
+          )}
+          <p>
+            Train here? <Link href={`/add?gym=${gym.slug}`}>Add what is missing</Link>.
+          </p>
+        </aside>
+      )}
 
       <div className="actions">
         <CopyButton text={`${COPY_FOR_CLAUDE_PREAMBLE}\n\n${markdown}`} />

@@ -225,6 +225,86 @@ describe('submitMemberInventory', { skip: process.env.DATABASE_URL ? false : 'DA
   });
 });
 
+describe('an unreviewed read', { skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, () => {
+  const city = `Drafton ${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  let db: Db;
+  let close: () => Promise<void>;
+
+  before(() => {
+    ({ db, close } = createDb({ max: 2 }));
+  });
+
+  after(async () => {
+    await db.delete(gyms).where(eq(gyms.city, city));
+    await close();
+  });
+
+  test('publishes as unverified with no address, keeps the reader\'s doubt, and gives way to the first person who checks', async () => {
+    const read = await submitMemberInventory(db, {
+      mode: 'create',
+      name: 'Draft Gym',
+      city,
+      mapsUrl: 'https://maps.app.goo.gl/draft',
+      unreviewed: 'maps_bootstrap',
+      items: [
+        { ...item('squat_rack'), confidence: 0.6, countUnknown: true },
+        { ...item('dumbbells'), confidence: 0.55, countUnknown: true },
+        { ...item('leg_press', 2), confidence: 1.7 },
+        { ...item('showers') },
+      ],
+    });
+    assert.ok(read.ok && read.created);
+    const record = await getGymRecord(db, read.slug);
+    assert.ok(record);
+    assert.equal(record.gym.verification, 'unverified');
+    assert.equal(record.gym.address, '');
+    assert.equal(record.contributors, 0, 'a read from public sources is not a contribution from a person');
+    const byId = new Map(record.equipment.map((e) => [e.equipmentId, e]));
+    assert.deepEqual(
+      [byId.get('squat_rack')?.verification, byId.get('squat_rack')?.countUnknown, byId.get('squat_rack')?.confidence],
+      ['unverified', true, 0.6],
+    );
+    assert.deepEqual([byId.get('leg_press')?.count, byId.get('leg_press')?.countUnknown, byId.get('leg_press')?.confidence], [2, false, 1]);
+    assert.equal(byId.get('showers')?.confidence, 0.5, 'no stated confidence is recorded as a coin toss');
+    const markdown = renderGymMarkdown(record);
+    assert.ok(!markdown.includes('address:'), 'an empty address is left out of the file');
+    assert.ok(markdown.includes(`\n${city}\n`));
+
+    const [submission] = await db.select().from(submissions).where(eq(submissions.gymId, record.gym.id));
+    assert.equal(submission?.source, 'maps_bootstrap');
+    const rows = await db.select().from(submissionItems).where(eq(submissionItems.submissionId, submission!.id));
+    assert.ok(rows.every((row) => row.source === 'model'));
+
+    // A person then corrects it: their list replaces the read, and the gym becomes member verified.
+    const checked = await submitMemberInventory(db, {
+      mode: 'update',
+      slug: read.slug,
+      items: [item('squat_rack', 3), item('dumbbells'), item('sauna')],
+    });
+    assert.ok(checked.ok);
+    const after = await getGymRecord(db, read.slug);
+    assert.equal(after?.gym.verification, 'member_verified');
+    assert.deepEqual(after?.equipment.map((e) => e.equipmentId).sort(), ['dumbbells', 'sauna', 'squat_rack']);
+    const rack = after?.equipment.find((e) => e.equipmentId === 'squat_rack');
+    assert.deepEqual([rack?.count, rack?.countUnknown, rack?.verification, rack?.disputed], [3, false, 'member_verified', false]);
+  });
+
+  test('a list read from the contributor\'s own photos counts as their contribution, still unverified', async () => {
+    const read = await submitMemberInventory(db, {
+      mode: 'create',
+      name: 'Photo Gym',
+      city,
+      address: 'North Lane',
+      mapsUrl: 'https://maps.app.goo.gl/photo',
+      unreviewed: 'member',
+      items: [item('treadmill', 6), item('sled'), item('showers')],
+    });
+    assert.ok(read.ok);
+    const record = await getGymRecord(db, read.slug);
+    assert.deepEqual([record?.gym.verification, record?.contributors, record?.gym.address], ['unverified', 1, 'North Lane']);
+  });
+});
+
 describe('daily counters', { skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, () => {
   const name = `test_${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
   let db: Db;

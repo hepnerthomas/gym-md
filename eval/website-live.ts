@@ -12,8 +12,10 @@ import {
   WebsiteError,
   anthropicCreateMessage,
   branchEvidence,
+  branchImages,
   confirmBranch,
   extractFromWebsite,
+  fetchWebsiteImages,
   placeBranch,
   readGymWebsite,
   systemResolveHost,
@@ -36,6 +38,8 @@ if (queries[0] === 'fixtures') {
   const branch = {
     placeId: 'FIXTURE',
     exact: null,
+    city: 'Bengaluru',
+    photoNames: [],
     name: 'Ironhouse Gym Koramangala',
     address: '13, 80 Feet Rd, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India',
     websiteUrl: 'https://ironhouse.example.org/',
@@ -142,6 +146,11 @@ for (const query of queries) {
   }
   for (const page of pages) console.log(`page:     ${page.url} (${page.text.length} characters)`);
   console.log(`matched:  ${branchEvidence(pages, branch).join(', ') || '(nothing ties these pages to the branch)'}`);
+  const onPages = pages.flatMap((page) => page.images ?? []).length;
+  const candidates = branchImages(pages, branch);
+  const pictures = await fetchWebsiteImages(pages, branch, { fetchImpl: fetch, resolveHost }, 6);
+  console.log(`pictures: ${onPages} on the pages, ${candidates.length} tied to this branch (${[...new Set(candidates.map((address) => new URL(address).hostname))].join(', ') || '-'}); ${pictures.length} downloaded`);
+  if (process.env.SHOW_IMAGES) console.log(candidates.slice(0, Number(process.env.SHOW_IMAGES)).join('\n'));
   if (process.env.SHOW_TEXT) console.log(pages.map((page) => page.text.slice(0, Number(process.env.SHOW_TEXT))).join('\n---\n'));
 
   if (!process.env.ANTHROPIC_API_KEY) continue;

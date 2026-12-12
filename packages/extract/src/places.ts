@@ -160,6 +160,20 @@ export async function placeSummary(
   return found;
 }
 
+const SLOGAN = /^(the\s+)?(best|top|no\.?\s*1|#\s*1|number\s+one|premium|leading|luxury|affordable|cheapest|24\s*[/x]?\s*7|open\s+24|unisex|ladies|gym\s+(in|near)|fitness\s+(cent(er|re)|club|studio)\s+(in|near))\b/i;
+
+/**
+ * A listing's name as people would say it. Businesses pad their Google names
+ * for search ("Cult Gym Koramangala | Best Gym in Koramangala, Bengaluru");
+ * everything from a "|" on is dropped, and so is a trailing "- Best ..." part.
+ */
+export function tidyPlaceName(name: string): string {
+  let tidy = (name.split('|')[0] ?? '').replace(/\s+/g, ' ').trim();
+  const dash = /\s[-–—]\s/.exec(tidy);
+  if (dash && SLOGAN.test(tidy.slice(dash.index + dash[0].length))) tidy = tidy.slice(0, dash.index).trim();
+  return (tidy || name.replace(/\s+/g, ' ').trim()).slice(0, 80);
+}
+
 /** What identifies one branch: enough to tell its page from another branch's. Used for one request and not stored. */
 export interface Branch {
   placeId: string;
@@ -178,6 +192,10 @@ export interface Branch {
   areas: string[];
   /** The street's name, long and short forms ("80 Feet Road", "80 Feet Rd"). */
   streets: string[];
+  /** The town or city the place is in, when Google names one. */
+  city: string | null;
+  /** Resource names of the place's public photos, for `fetchPlacePhotos`. */
+  photoNames: string[];
   /** The phone number's digits, without spaces or country prefix handling. */
   phoneDigits: string | null;
 }
@@ -212,7 +230,7 @@ export async function placeBranch(
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': apiKey,
       'X-Goog-FieldMask':
-        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.googleMapsUri',
+        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.googleMapsUri,places.photos',
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
@@ -227,6 +245,7 @@ export async function placeBranch(
       addressComponents?: AddressComponent[];
       nationalPhoneNumber?: string;
       googleMapsUri?: string;
+      photos?: { name?: string }[];
     }[];
   };
   const { place, exact } = pickPlace(data.places, query.cid);
@@ -251,6 +270,8 @@ export async function placeBranch(
     websiteUrl: website,
     postalCode: named('postal_code')[0] ?? null,
     areas: neighbourhoods.length > 0 ? neighbourhoods : unique(named('locality')),
+    city: named('locality')[0] ?? named('postal_town')[0] ?? named('administrative_area_level_2')[0] ?? null,
+    photoNames: (place.photos ?? []).map((photo) => photo.name).filter((name): name is string => !!name),
     streets: unique(named('route')),
     phoneDigits: phone.length >= 8 ? phone : null,
   };

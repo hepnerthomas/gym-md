@@ -32,12 +32,21 @@ export interface CreateGymInput extends SharedInput {
   mode: 'create';
   name: string;
   city: string;
-  address: string;
+  /** Optional: the Maps link already says where the gym is. */
+  address?: string;
   mapsUrl: string;
   lat?: number | null;
   lng?: number | null;
   /** Google's place id, when the gym was matched on Google Maps. */
   placeId?: string | null;
+  /**
+   * Set when the list was read from photos or the gym's website and published
+   * without a person checking it. The gym and its items are then "unverified",
+   * each item keeps the reader's confidence, and the first person to update
+   * the gym replaces them. `maps_bootstrap` means nothing came from the
+   * contributor but the link; `member` means they supplied the photos.
+   */
+  unreviewed?: 'maps_bootstrap' | 'member';
 }
 
 /**
@@ -69,12 +78,14 @@ export async function submitMemberInventory(
   if (input.mode === 'create') {
     if (input.name.trim().length < 2) problems.push('Enter the gym name.');
     if (input.city.trim().length < 2) problems.push('Enter the city.');
-    if (input.address.trim().length < 3) problems.push('Enter the area or address.');
   }
   if (problems.length > 0) return { ok: false, code: 'invalid', problems };
 
   const now = input.now ?? new Date();
-  const level: Verification = 'member_verified';
+  const unreviewed = input.mode === 'create' ? input.unreviewed : undefined;
+  const level: Verification = unreviewed ? 'unverified' : 'member_verified';
+  const sureness = (item: InventoryItemInput): number =>
+    unreviewed ? Math.min(1, Math.max(0, item.confidence ?? 0.5)) : 1;
 
   return db.transaction(async (tx): Promise<SubmitResult> => {
     let gym: { id: string; slug: string; verification: Verification };
@@ -98,7 +109,7 @@ export async function submitMemberInventory(
           slug,
           name: input.name.trim(),
           city: input.city.trim(),
-          address: input.address.trim(),
+          address: (input.address ?? '').trim(),
           mapsUrl: input.mapsUrl,
           placeId: input.placeId ?? null,
           lat: input.lat ?? null,
@@ -127,7 +138,7 @@ export async function submitMemberInventory(
         gymId: gym.id,
         contributorEmail: input.contributorEmail?.trim() || null,
         status: 'confirmed',
-        source: 'member',
+        source: unreviewed ?? 'member',
         notes: input.notes?.trim() || null,
         peakTimes: input.peakTimes?.trim() || null,
         createdAt: now,
@@ -144,13 +155,13 @@ export async function submitMemberInventory(
 
     for (const item of input.items) {
       const previous = currentById.get(item.equipmentId);
-      const source: SubmissionItemSource = previous ? 'user_edited' : 'user_added';
+      const source: SubmissionItemSource = unreviewed ? 'model' : previous ? 'user_edited' : 'user_added';
       itemRows.push({
         submissionId: submission.id,
         equipmentId: item.equipmentId,
         count: item.count,
         attributesJson: item.attributes,
-        confidence: 1,
+        confidence: sureness(item),
         source,
       });
 
@@ -167,9 +178,9 @@ export async function submitMemberInventory(
 
       const values = {
         count: item.count,
-        countUnknown: false,
+        countUnknown: unreviewed ? item.countUnknown === true : false,
         attributesJson: item.attributes,
-        confidence: 1,
+        confidence: sureness(item),
         disputed,
         lastVerified: now,
         verification: level,

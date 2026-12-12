@@ -2,14 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CreateMessage } from './extract.ts';
 import type { Branch } from './places.ts';
-import { placeBranch } from './places.ts';
+import { placeBranch, tidyPlaceName } from './places.ts';
 import {
   WebsiteError,
   branchEvidence,
+  branchImages,
   confirmBranch,
   extractFromWebsite,
+  fetchWebsiteImages,
   htmlToText,
   isPublicAddress,
+  pageImages,
   pageLinks,
   readGymWebsite,
   robotsAllows,
@@ -20,6 +23,8 @@ import {
 const BRANCH: Branch = {
   placeId: 'PLACE1',
   exact: null,
+  city: 'Bengaluru',
+  photoNames: [],
   name: 'Ironhouse Gym Koramangala',
   address: '13, 80 Feet Rd, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India',
   websiteUrl: 'https://ironhouse.example.org/',
@@ -446,6 +451,7 @@ test('placeBranch returns what identifies the branch, including its own page on 
           websiteUri: 'https://www.anytimefitness.com/en-in/locations/bengaluru-karnataka-in-1216',
           formattedAddress: 'Building no 400, 3rd Block, Koramangala, Bengaluru, Karnataka 560034, India',
           nationalPhoneNumber: '081474 75647',
+          photos: [{ name: 'places/PLACE9/photos/A' }, {}],
           addressComponents: [
             { longText: '80 Feet Road', shortText: '80 Feet Rd', types: ['route'] },
             { longText: '3rd Block', shortText: '3rd Block', types: ['sublocality_level_2', 'sublocality', 'political'] },
@@ -467,6 +473,8 @@ test('placeBranch returns what identifies the branch, including its own page on 
     postalCode: '560034',
     areas: ['Koramangala'],
     streets: ['80 Feet Road', '80 Feet Rd'],
+    city: 'Bengaluru',
+    photoNames: ['places/PLACE9/photos/A'],
     phoneDigits: '08147475647',
   });
   const headers = requests[0]?.init?.headers as Record<string, string>;
@@ -506,4 +514,101 @@ test('a place number from the link picks the exact branch out of several results
   const plain = await placeBranch({ text: 'Cult Koramangala' }, 'KEY', answering([sister, meant]));
   assert.deepEqual([plain?.placeId, plain?.exact], ['SISTER', null]);
   assert.equal(bodies[2]?.pageSize, 1);
+});
+
+test('tidyPlaceName drops the search padding businesses add to their Google names', () => {
+  assert.equal(tidyPlaceName('Cult Gym Koramangala 4th Block | Best Gym in Kormangala, Bengaluru'), 'Cult Gym Koramangala 4th Block');
+  assert.equal(tidyPlaceName('Cult Koramangala 80ft Rd - Best Fitness Center in Koramangala, Bangalore'), 'Cult Koramangala 80ft Rd');
+  assert.equal(tidyPlaceName('Aurum Fitness Kormangala'), 'Aurum Fitness Kormangala');
+  assert.equal(tidyPlaceName("Gold's Gym - Indiranagar"), "Gold's Gym - Indiranagar", 'a branch name after a dash is kept');
+  assert.equal(tidyPlaceName('  PureGym   London Waterloo '), 'PureGym London Waterloo');
+  assert.equal(tidyPlaceName('| Best Gym'), '| Best Gym', 'never tidied down to nothing');
+});
+
+test('pageImages keeps pictures that could be the gym floor and drops logos, icons, portraits, stock and thumbnails', () => {
+  const base = new URL('https://ironhouse.example.org/gyms/koramangala');
+  const html = `
+    <img src="/img/logo.png" alt="Ironhouse">
+    <img src="/media/floor-1.jpg" alt="Free weights area">
+    <img data-src="https://cdn.example.net/ironhouse/floor-2.webp?w=400" srcset="https://cdn.example.net/ironhouse/floor-2.webp?w=400 400w, https://cdn.example.net/ironhouse/floor-2.webp?w=1600 1600w">
+    <img src="/media/thumb.jpg" width="80" height="80" alt="Row of treadmills">
+    <img src="/media/coach.jpg" alt="Trainer portrait for free personal training offer">
+    <img src="/icons/shower.svg" alt="Showers">
+    <img src="data:image/png;base64,AAAA" alt="Squat racks">
+    <picture><source srcset="/media/floor-3.jpg 1x, /media/floor-3@2x.jpg 2x"><img src="/media/floor-3.jpg" alt="Racks"></picture>
+    <img src="/media/floor-1.jpg?again=1" alt="The same picture twice">
+    <img src="/app-store-badge.png" alt="Download">
+    <img src="/club-photos/defaults/StrengthPhoto1.jpg" alt="Strength area">
+    <img src="https://img.youtube.com/vi/abc/mqdefault.jpg" alt="Tour">
+    <img src="/media/tour.mp4" alt="Walk-through">`;
+  assert.deepEqual(pageImages(html, base), [
+    { url: 'https://ironhouse.example.org/media/floor-1.jpg', about: 'Free weights area' },
+    { url: 'https://cdn.example.net/ironhouse/floor-2.webp?w=1600', about: '' },
+    { url: 'https://ironhouse.example.org/media/floor-3@2x.jpg', about: '' },
+    { url: 'https://ironhouse.example.org/media/floor-3.jpg', about: 'Racks' },
+  ]);
+});
+
+test('branchImages keeps only the branch\'s own pictures on a chain site, and all of them on a single gym\'s site', () => {
+  const pictures = [
+    { url: 'https://cdn.example.net/club-profile-photos/IN-1216/floor.jpg', about: '' },
+    { url: 'https://cdn.example.net/club-profile-photos/shared/weights.jpg', about: '' },
+    { url: 'https://cdn.example.net/a1b2c3/public', about: 'Ironhouse Koramangala free weights area' },
+    { url: 'https://cdn.example.net/d4e5f6/public', about: 'Members enjoying a class' },
+  ];
+  // A branch page: the club number in its address, or the area in a description, marks a picture as this branch's.
+  const chain = [{ url: 'https://ironhouse.example.org/en-in/locations/bengaluru-karnataka-in-1216', text: '', images: pictures }];
+  assert.deepEqual(branchImages(chain, BRANCH), [
+    'https://cdn.example.net/club-profile-photos/IN-1216/floor.jpg',
+    'https://cdn.example.net/a1b2c3/public',
+  ]);
+  // A gym with one site and one front door: every picture on it is that gym's.
+  const single = [{ url: 'https://ironhouse.example.org/', text: '', images: pictures }];
+  assert.equal(branchImages(single, BRANCH).length, 4);
+  assert.deepEqual(branchImages([{ url: 'https://ironhouse.example.org/gyms/x', text: '' }], BRANCH), []);
+});
+
+test('fetchWebsiteImages loads real photos into memory and passes over icons, non-images and blocked addresses', async () => {
+  const photo = new Uint8Array(40 * 1024).fill(7);
+  const image = (bytes: Uint8Array, type = 'image/jpeg') => new Response(bytes, { headers: { 'content-type': type } });
+  const net = web(
+    {
+      'https://ironhouse.example.org/media/floor-1.jpg': image(photo),
+      'https://cdn.example.net/floor-2.webp': image(photo, 'image/webp'),
+      'https://ironhouse.example.org/media/tiny.jpg': image(new Uint8Array(900)),
+      'https://ironhouse.example.org/media/page.jpg': 'not an image at all, just a page with a misleading name',
+      'https://ironhouse.example.org/media/moved.jpg': new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/x.jpg' } }),
+    },
+    { 'inside.example.org': ['10.0.0.9'] },
+  );
+  const at = (url: string) => ({ url, about: '' });
+  const pages = [
+    {
+      url: 'https://ironhouse.example.org/',
+      text: '',
+      images: [
+        'https://ironhouse.example.org/media/floor-1.jpg',
+        'https://ironhouse.example.org/media/tiny.jpg',
+        'https://ironhouse.example.org/media/page.jpg',
+        'https://ironhouse.example.org/media/missing.jpg',
+        'https://ironhouse.example.org/media/moved.jpg',
+        'https://inside.example.org/secret.jpg',
+        'https://cdn.example.net/floor-2.webp',
+      ].map(at),
+    },
+    { url: 'https://ironhouse.example.org/facilities', text: '', images: [at('https://ironhouse.example.org/media/floor-1.jpg')] },
+    { url: 'https://ironhouse.example.org/built-by-hand', text: '' },
+  ];
+  const photos = await fetchWebsiteImages(pages, BRANCH, net, 6);
+  assert.deepEqual(
+    photos.map((item) => (item.kind === 'bytes' ? [item.mediaType, item.base64.length] : null)),
+    [
+      ['image/jpeg', Buffer.from(photo).toString('base64').length],
+      ['image/webp', Buffer.from(photo).toString('base64').length],
+    ],
+  );
+  assert.ok(!net.fetched.some((url) => url.includes('inside.example.org') || url.includes('169.254')));
+  assert.equal(net.fetched.filter((url) => url.endsWith('floor-1.jpg')).length, 1, 'a picture on two pages is fetched once');
+
+  assert.equal((await fetchWebsiteImages(pages, BRANCH, net, 1)).length, 1);
 });

@@ -108,3 +108,9 @@ export async function getGymPlace(db: Db, slug: string) {
     .limit(1);
   return row ?? null;
 }
+
+/** The slug of the gym already listed for a Google place, if there is one. */
+export async function findGymSlugByPlaceId(db: Db, placeId: string): Promise<string | null> {
+  const [row] = await db.select({ slug: gyms.slug }).from(gyms).where(eq(gyms.placeId, placeId)).limit(1);
+  return row?.slug ?? null;
+}

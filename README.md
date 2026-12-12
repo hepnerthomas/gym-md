@@ -7,12 +7,14 @@ around what is actually there.
 ## Status
 
 The launch version is built: a directory of gyms, a page and a `GYM.md` file per gym with a Copy
-for Claude button, and a form where anyone adds or updates a gym by pasting its Google Maps link
-and ticking the equipment it has. There are no accounts, and the site runs without API keys.
+for Claude button, and a form where anyone adds a gym by pasting its Google Maps link. There are no
+accounts.
 
-With keys set, the form can also read photos and pre-tick the list (see "Photo reading").
+With both keys set, the link is all the form asks for (see "Adding a gym"). Without keys the site
+still runs: the form then asks for the gym's name and city and a ticked checklist.
 
-Not built yet, from the original plan: reading video, the whole-city bootstrap, the MCP server, and gym claims.
+Not built yet, from the original plan: the whole-city bootstrap, the MCP server, and gym claims. Video is read
+as still frames taken in the browser, not on a server.
 
 ## Requirements
 
@@ -69,7 +71,7 @@ Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 | `/gyms` | Directory: search by name or area, filter by city and by equipment a gym must have |
 | `/gyms/<slug>` | A gym's equipment, Copy for Claude, Download GYM.md, Update this gym, and its live Google Maps rating and hours when a Google key is set |
 | `/gyms/<slug>.md`, `/gyms/<slug>.json` | The raw file and its JSON form |
-| `/add` | Add a gym; `/add?gym=<slug>` updates one, starting from its current list |
+| `/add` | Add a gym from its Google Maps link; `/add?gym=<slug>` updates one with the checklist, starting from its current list |
 | `/taxonomy.json`, `/sitemap.xml` | The equipment list and the sitemap |
 
 ## How a submission is merged
@@ -87,16 +89,60 @@ A published checklist becomes a confirmed submission and is merged into the gym'
 The Google Maps link is stored as pasted. The site never calls a Google API and never reads a Maps
 page; it only follows a share link's redirect to pick up coordinates when the link has none.
 
+## Adding a gym
+
+With `ANTHROPIC_API_KEY` and `GOOGLE_MAPS_API_KEY` set, `/add` has two fields: the gym's Google Maps
+link, and an optional picker for photos or a walk-through video. Pressing **Publish gym** does the
+rest in one request (`POST /api/pretick`, source `auto`):
+
+1. **Find the place.** One Places Text Search for the name in the link. When the link carries
+   Google's number for the place, the result with that number is used, so a sister branch is never
+   picked by mistake; if the place is not among the results, nothing is read.
+2. **Stop if it is listed.** A gym with that place id already exists: the form links to it.
+3. **Read, in parallel.** The gym's own website, text and pictures (see "Website reading"), and
+   photos: the contributor's if they added any, otherwise up to 10 of the gym's public Google Maps
+   photos.
+4. **Publish, or hand over.** Three or more items found: the gym is published as it stands, with
+   the name (tidied of search padding), city and area taken from its Google Maps listing. Fewer: the
+   checklist appears with what was found ticked, and the person finishes it by hand.
+
+A list published this way has not been checked by a person, and says so:
+
+| How the list was made | `verification` | `coverage` in the file | On the gym's page |
+| --- | --- | --- | --- |
+| Website and public Maps photos only | `unverified` | `public_only` | "Limited listing": covers only what public photos show; the gym has more |
+| Contributor's own photos or video | `unverified` | `unchecked_photos` | "Unchecked listing": items and counts may be off |
+| Ticked or corrected by a person | `member_verified` | (none) | no flag |
+
+The `GYM.md` file carries the same note, so that whoever plans a workout from it treats a missing
+item on a partial list as unknown, not as absent. The first person to update the gym with the
+checklist replaces the read list, and the flag goes.
+
+Public photos establish that something is there, never how many: those items have no count. Items
+from the contributor's own photos keep the counts the model saw.
+
+Videos are not uploaded. The browser takes still frames from the video (spread evenly through it)
+and sends those with any photos, at most 12 pictures per read, each shrunk to 1280 pixels.
+
+What one publish costs, at list prices in December 2026 with `claude-opus-5-5`: one Places search
+and up to ten Places photos (about 10 cents beyond the free monthly allowance), a photo read (about
+23 cents for ten photos), and a website read (6 to 8 cents, plus about 15 for its pictures).
+`PHOTO_READS_PER_DAY` (default 100) caps model reads site-wide; a publish uses up to three.
+`EXTRACTION_MODEL=claude-sonnet-5-5` halves the model cost.
+
+The gym's name, city and area are stored from its Google Maps listing. Google's terms allow storing
+only the place id, so this is the same kind of decision as reading Maps photos, described below.
+
 ## Photo reading
 
-Optional, and off until its keys are set. On `/add`, a "Start from photos" step ticks the checklist
-from photos; the contributor then corrects the list and publishes it as usual. Nothing is published
-by this step itself.
+How photos are read, whichever way they arrive. Besides the publish flow above, the checklist form
+(updating a gym, or adding one where too little was found) has a "Start from photos or a video"
+step that ticks boxes for the person to correct.
 
 | Key in `.env` | What it turns on |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Contributors upload up to 10 of their own photos. The browser shrinks them first; the server holds them in memory for one model call and does not keep them. |
-| `GOOGLE_MAPS_API_KEY` (plus the above) | "Read the Google Maps photos": the gym is found with Places Text Search and up to 10 of its public photos are read. Also the automatic website read, described in "Website reading". |
+| `ANTHROPIC_API_KEY` | Contributors' own photos and videos are read, up to 12 pictures at a time. The browser shrinks them first; the server holds them in memory for one model call and does not keep them. |
+| `GOOGLE_MAPS_API_KEY` (plus the above) | Publishing from the Maps link alone: the place lookup, the gym's public Google Maps photos, and its website. |
 
 How it works (`packages/extract`): photos go to Claude in batches of 8 with the full taxonomy, and
 the model must answer in a fixed JSON shape whose equipment ids are limited to the taxonomy. Sightings
@@ -231,10 +277,9 @@ resolves to at most one piece of equipment. Run `pnpm taxonomy:validate` after e
 
 ## Website reading
 
-When a Google Maps link is pasted into `/add`, the gym's own website is read without being asked:
-there is no button. It runs once per link, a moment after the typing stops, and reports under the
-link field. It needs both keys: the website's address comes from the gym's Google Maps listing, and
-Claude reads the pages. A gym with no website on its listing costs one Places request and no model call. The
+Part of publishing a gym from its Maps link: the gym's own website is read for what it says it has,
+and its pictures of the gym are read like any other public photo. The website's address comes from
+the gym's Google Maps listing. A gym with no website on its listing costs nothing extra. The
 address and the page text are used for the one request and not stored; the ticked items are the
 gym's own published facts, confirmed by the contributor before anything is saved.
 
@@ -253,9 +298,16 @@ reader on the right branch:
 4. **The pages must back it up.** `this_location` stands only if the pages carry the branch's
    postcode, phone number, street or area as Google has them. Otherwise nothing is ticked.
 
-The form then says which page was read and quotes what tied it to the branch, so the contributor
-can see for themselves. Items from a website are tagged "from website" and capped at 0.7
-confidence; a count is kept only when the page states one.
+Items from a website's text are capped at 0.7 confidence, and a count is kept only when the page
+states one.
+
+The same care applies to the site's pictures. A chain's branch page mixes the branch's own photos
+with stock pictures shown on every branch's page, so on a branch page only pictures tied to the
+branch are read: those whose address or description carries the branch's area, postcode, or a
+distinctive part of the page's own address (the club number in `.../locations/bengaluru-in-1216`
+matches `.../club-photos/IN-1216/floor.jpg`). On a single gym's own site every picture is a
+candidate. Logos, icons, portraits, video files and anything under 25 KB are skipped, at most six
+pictures are read, and only once the text has shown the pages to be about this branch.
 
 Because the server fetches an address it was handed, each address and each redirect hop is checked
 before it is fetched: `http` or `https` on the standard ports, an ordinary host name (no IP
@@ -312,6 +364,7 @@ optional, because a pasted Maps link does not always carry coordinates.
 | source `user_removed` | `submission_items` | A contributor marking an item as gone |
 | `maps_url` | `gyms` | The Google Maps link a contributor pasted |
 | `submission_id` optional | `extraction_runs` | A photo read that pre-ticks a form belongs to no submission yet |
+| `unreviewed` publish (no column) | `gyms`, `gym_equipment` | A list read and published without a person checking it is stored as `unverified`, with the reader's confidence and `count_unknown` per item; `address` may be empty |
 | table `daily_counters` | new | How many times a paid outside service was called today, so a daily cap holds across servers |
 
 ## Licence and earlier version

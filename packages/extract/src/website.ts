@@ -13,7 +13,7 @@ import type { Branch } from './places.ts';
 import { costUsd } from './pricing.ts';
 import { PROMPT_VERSION, taxonomyBlock } from './prompt.ts';
 import { ITEM_SCHEMA, parseItem } from './schema.ts';
-import type { ExtractionUsage, FrameItem } from './types.ts';
+import type { ExtractionUsage, FrameItem, Photo } from './types.ts';
 
 // ── Fetching, safely ────────────────────────────────────────────────────────
 
@@ -108,15 +108,28 @@ const discard = (response: Response): void => {
   void response.body?.cancel().catch(() => {});
 };
 
-/**
- * Fetches one text document. Redirects are followed by hand so that each hop
- * is checked like the first, and the body is cut off at a fixed size.
- */
+/** Fetches one text document, cut off at a fixed size: a cut-off page still has its top, which is where the facts are. */
 async function getText(
   raw: string,
   deps: WebsiteDeps,
   accepts: (contentType: string) => boolean,
 ): Promise<{ url: URL; body: string }> {
+  const { url, bytes } = await getBody(raw, deps, accepts, MAX_PAGE_BYTES, 'text/html,application/xhtml+xml,text/plain;q=0.8');
+  return { url, body: bytes.toString('utf8') };
+}
+
+/**
+ * Fetches one document. Redirects are followed by hand so that each hop is
+ * checked like the first, and reading stops at `maxBytes`; `complete` says
+ * whether the whole body fitted.
+ */
+async function getBody(
+  raw: string,
+  deps: WebsiteDeps,
+  accepts: (contentType: string) => boolean,
+  maxBytes: number,
+  accept: string,
+): Promise<{ url: URL; bytes: Buffer; contentType: string; complete: boolean }> {
   let next = raw;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const url = await checkedUrl(next, deps);
@@ -124,7 +137,7 @@ async function getText(
     try {
       response = await deps.fetchImpl(url, {
         redirect: 'manual',
-        headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,text/plain;q=0.8' },
+        headers: { 'User-Agent': USER_AGENT, Accept: accept },
         signal: AbortSignal.timeout(10_000),
       });
     } catch {
@@ -141,25 +154,28 @@ async function getText(
       discard(response);
       throw new WebsiteError('unreachable', `${url.hostname} answered with HTTP ${response.status}`);
     }
-    if (!accepts((response.headers.get('content-type') ?? '').toLowerCase())) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (!accepts(contentType)) {
       discard(response);
-      throw new WebsiteError('not_a_page', `${url.hostname} did not send a web page`);
+      throw new WebsiteError('not_a_page', `${url.hostname} did not send what was asked for`);
     }
 
     const chunks: Uint8Array[] = [];
     let size = 0;
+    let complete = true;
     const reader = response.body?.getReader();
     while (reader) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value);
       size += value.byteLength;
-      if (size >= MAX_PAGE_BYTES) {
+      if (size >= maxBytes) {
         void reader.cancel().catch(() => {});
-        break; // a cut-off page still has its top, which is where the facts are
+        complete = false;
+        break;
       }
     }
-    return { url, body: Buffer.concat(chunks).toString('utf8') };
+    return { url, bytes: Buffer.concat(chunks), contentType, complete };
   }
   throw new WebsiteError('unreachable', 'too many redirects');
 }
@@ -311,9 +327,140 @@ export function branchEvidence(pages: { url: string; text: string }[], branch: B
 
 // ── Choosing and reading the pages ──────────────────────────────────────────
 
+/** A picture on a page that could be a photo of the gym: its address, and the words around it. */
+export interface PageImage {
+  url: string;
+  /** Its description and class, for telling this branch's photos from the chain's stock ones. */
+  about: string;
+}
+
 export interface WebsitePage {
   url: string;
   text: string;
+  /** The pictures on the page that could be photos of the gym. Absent on pages built by hand in tests. */
+  images?: PageImage[];
+}
+
+// ── Pictures on the page ────────────────────────────────────────────────────
+
+const NOT_A_GYM_PHOTO =
+  /logo|icon|sprite|avatar|badge|favicon|placeholder|spinner|loader|app-?store|google-?play|play-?store|qr[-_ ]?code|payment|visa|mastercard|flag|emoji|banner-?ad|tracking|pixel|trainer|coach|team|staff|portrait|testimonial|blog|offer|coupon|default|stock|template|landing|youtube|ytimg|vimeo/i;
+const NOT_A_PHOTO_FILE = /\.(svg|gif|ico|bmp|avif|mp4|webm|mov|m3u8)(\?|$)/i;
+
+/** The largest candidate in a srcset, or null for an empty one. */
+function largestInSrcset(srcset: string): string | null {
+  let best: { url: string; size: number } | null = null;
+  for (const part of srcset.split(',')) {
+    const [url, descriptor = '1x'] = part.trim().split(/\s+/);
+    if (!url) continue;
+    const size = parseFloat(descriptor) * (descriptor.endsWith('w') ? 1 : 1000);
+    if (!best || size > best.size) best = { url, size: Number.isFinite(size) ? size : 0 };
+  }
+  return best?.url ?? null;
+}
+
+/**
+ * Pictures on a page that could be photos of the gym floor, in page order.
+ * Logos, icons, portraits, stock pictures and anything marked small are left
+ * out by name and by size attribute; what is left is still only a guess until
+ * it is fetched.
+ */
+export function pageImages(html: string, base: URL): PageImage[] {
+  const found = new Map<string, PageImage>();
+  for (const match of html.matchAll(/<(?:img|source)\b[^>]*>/gi)) {
+    const tag = match[0];
+    const attribute = (name: string): string | null => {
+      const value = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
+      return value ? decodeEntities(value[1] ?? value[2] ?? '').trim() : null;
+    };
+    const width = Number(attribute('width'));
+    const height = Number(attribute('height'));
+    if ((width > 0 && width < 240) || (height > 0 && height < 160)) continue;
+
+    const srcset = attribute('data-srcset') ?? attribute('srcset');
+    const source = (srcset ? largestInSrcset(srcset) : null) ?? attribute('data-src') ?? attribute('data-lazy-src') ?? attribute('src');
+    if (!source || source.startsWith('data:')) continue;
+    const about = `${attribute('alt') ?? ''} ${attribute('class') ?? ''}`.trim();
+    if (NOT_A_PHOTO_FILE.test(source) || NOT_A_GYM_PHOTO.test(`${source} ${about}`)) continue;
+    try {
+      const url = new URL(source, base);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') continue;
+      const key = url.origin + url.pathname;
+      if (!found.has(key)) found.set(key, { url: url.href, about });
+    } catch {
+      // not an address
+    }
+  }
+  return [...found.values()].slice(0, 40);
+}
+
+/** Words in a branch page's address that are about the site, not the branch. */
+const SITE_WORDS = new Set(['gyms', 'clubs', 'locations', 'location', 'center', 'centre', 'centers', 'centres', 'branch', 'branches', 'store', 'studio', 'studios', 'fitness', 'index', 'pages']);
+
+/**
+ * What marks a picture as this branch's own on a chain's site: the branch's
+ * area or postcode, or a distinctive piece of its page address, such as the
+ * club number in ".../locations/bengaluru-karnataka-in-1216".
+ */
+function branchMarks(landing: URL, branch: Branch): string[] {
+  const fromAddress = decodeURIComponent(landing.pathname)
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((piece) => (/^\d+$/.test(piece) ? piece.length >= 3 : piece.length >= 5 && !SITE_WORDS.has(piece)));
+  const fromPlace = [...branch.areas, branch.postalCode ?? ''].map(squash).filter((mark) => mark.length >= 4);
+  return [...new Set([...fromAddress, ...fromPlace])];
+}
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** Smaller than this is an icon or a thumbnail, whatever its name says. */
+const MIN_IMAGE_BYTES = 25 * 1024;
+
+/**
+ * The pictures on the pages that are worth reading as photos of this gym.
+ *
+ * A chain's branch page mixes the branch's own photos with stock pictures used
+ * on every branch's page. So when the first page is a branch page (anything
+ * deeper than a site's front door), only pictures whose address or description
+ * carries one of the branch's marks are kept. A single gym's own site has no
+ * such mix, and all its pictures are candidates.
+ */
+export function branchImages(pages: WebsitePage[], branch: Branch): string[] {
+  const first = pages[0];
+  if (!first) return [];
+  const landing = new URL(first.url);
+  const all = pages.flatMap((page) => page.images ?? []);
+  const marks = isFrontDoor(landing.pathname) ? null : branchMarks(landing, branch);
+  const kept = marks ? all.filter((image) => marks.some((mark) => squash(`${image.url} ${image.about}`).includes(squash(mark)))) : all;
+  return [...new Set(kept.map((image) => image.url))];
+}
+
+/**
+ * Downloads up to `limit` of this gym's pictures from its site, each checked
+ * like a page before it is fetched and held in memory only. Tries a few more
+ * than it needs, since many candidates turn out to be too small to be photos.
+ */
+export async function fetchWebsiteImages(pages: WebsitePage[], branch: Branch, deps: WebsiteDeps, limit: number = 6): Promise<Photo[]> {
+  const candidates = branchImages(pages, branch).slice(0, limit * 3);
+  const fetched = await Promise.all(
+    candidates.map(async (address): Promise<Photo | null> => {
+      try {
+        const { bytes, contentType, complete } = await getBody(
+          address,
+          deps,
+          (type) => IMAGE_TYPES.some((allowed) => type.startsWith(allowed)),
+          MAX_IMAGE_BYTES,
+          'image/jpeg,image/png,image/webp',
+        );
+        if (!complete || bytes.length < MIN_IMAGE_BYTES) return null;
+        const mediaType = IMAGE_TYPES.find((allowed) => contentType.startsWith(allowed));
+        return mediaType ? { kind: 'bytes', mediaType, base64: bytes.toString('base64') } : null;
+      } catch {
+        return null; // one picture that will not load should not sink the rest
+      }
+    }),
+  );
+  return fetched.filter((photo): photo is Photo => photo !== null).slice(0, limit);
 }
 
 const MAX_PAGES = 3;
@@ -381,14 +528,16 @@ export async function readGymWebsite(websiteUrl: string, branch: Branch, deps: W
   if (!allowed(first)) throw new WebsiteError('robots', `${first.hostname} asks not to be read automatically`);
 
   const landing = await getText(first.href, deps, isHtml);
-  const pages: WebsitePage[] = [{ url: landing.url.href, text: htmlToText(landing.body) }];
+  const pages: WebsitePage[] = [
+    { url: landing.url.href, text: htmlToText(landing.body), images: pageImages(landing.body, landing.url) },
+  ];
 
   const more = followUps(pageLinks(landing.body, landing.url), landing.url, branch).filter(allowed);
   const fetched = await Promise.all(
     more.map(async (url) => {
       try {
         const page = await getText(url.href, deps, isHtml);
-        return { url: page.url.href, text: htmlToText(page.body) };
+        return { url: page.url.href, text: htmlToText(page.body), images: pageImages(page.body, page.url) };
       } catch {
         return null; // an extra page that fails costs nothing
       }

@@ -382,6 +382,52 @@ pre {
   white-space: nowrap;
 }
 
+.limited {
+  margin-top: 1.25rem;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid var(--iron);
+  border-left-width: 6px;
+  border-left-color: var(--yellow);
+  background: var(--paper);
+}
+
+.limited-title {
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.limited p + p {
+  margin-top: 0.375rem;
+}
+
+.adding {
+  font-size: 1.0625rem;
+}
+
+.reading {
+  margin: 1.25rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--blue);
+  background: var(--paper);
+  font-weight: 500;
+  animation: reading-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes reading-pulse {
+  50% {
+    border-left-color: var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading {
+    animation: none;
+  }
+}
+
 .notice {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
