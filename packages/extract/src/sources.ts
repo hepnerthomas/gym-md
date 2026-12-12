@@ -49,6 +49,35 @@ export interface PlaceQuery {
   text: string;
   /** Optional point to prefer results near. */
   near?: { lat: number; lng: number } | null;
+  /**
+   * Google's number for the exact place, when the pasted Maps link carried it.
+   * With it, several results are fetched and the one with this number wins: a
+   * search by name alone can return a sister branch down the road.
+   */
+  cid?: string | null;
+}
+
+/** How many results to ask for: one when the first is all there is to go on, a handful when one can be picked by number. */
+export const resultsWanted = (query: PlaceQuery): number => (query.cid ? 5 : 1);
+
+/**
+ * The result that is the place the link pointed at. `exact` is true when its
+ * number matched, false when a number was given and nothing matched (the first
+ * result is then a guess), and null when there was no number to check.
+ */
+export function pickPlace<T extends { googleMapsUri?: string }>(
+  places: T[] | undefined,
+  cid: string | null | undefined,
+): { place: T | undefined; exact: boolean | null } {
+  if (!cid) return { place: places?.[0], exact: null };
+  const match = places?.find((place) => {
+    try {
+      return new URL(place.googleMapsUri ?? '').searchParams.get('cid') === cid;
+    } catch {
+      return false;
+    }
+  });
+  return match ? { place: match, exact: true } : { place: places?.[0], exact: false };
 }
 
 export interface PlacePhotos extends PhotoSource {
@@ -56,6 +85,8 @@ export interface PlacePhotos extends PhotoSource {
   placeId: string;
   /** Shown to the person to confirm the match. Not stored. */
   displayName: string;
+  /** Whether this is provably the place the pasted link pointed at; see `pickPlace`. */
+  exact: boolean | null;
 }
 
 const PLACES = 'https://places.googleapis.com/v1';
@@ -81,7 +112,7 @@ export async function googlePlacePhotos(
   baseUrl: string = PLACES,
 ): Promise<PlacePhotos | null> {
   const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-  const body: Record<string, unknown> = { textQuery: query.text, pageSize: 1 };
+  const body: Record<string, unknown> = { textQuery: query.text, pageSize: resultsWanted(query) };
   if (query.near) {
     body.locationBias = {
       circle: { center: { latitude: query.near.lat, longitude: query.near.lng }, radius: 2000 },
@@ -92,7 +123,7 @@ export async function googlePlacePhotos(
     headers: {
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': apiKey,
-      'X-Goog-FieldMask': 'places.id,places.displayName,places.photos',
+      'X-Goog-FieldMask': 'places.id,places.displayName,places.photos,places.googleMapsUri',
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
@@ -100,15 +131,16 @@ export async function googlePlacePhotos(
   if (!search.ok) throw new PlacesError(search.status, `Places search failed with HTTP ${search.status}`);
 
   const data = (await search.json()) as {
-    places?: { id?: string; displayName?: { text?: string }; photos?: { name?: string }[] }[];
+    places?: { id?: string; displayName?: { text?: string }; photos?: { name?: string }[]; googleMapsUri?: string }[];
   };
-  const place = data.places?.[0];
+  const { place, exact } = pickPlace(data.places, query.cid);
   if (!place?.id) return null;
   const names = (place.photos ?? []).map((photo) => photo.name).filter((name): name is string => !!name);
 
   return {
     placeId: place.id,
     displayName: place.displayName?.text ?? '',
+    exact,
     async photos(limit) {
       const lookups = names.slice(0, limit).map(async (name): Promise<Photo | null> => {
         const url = `${api}/${name}/media?maxWidthPx=${LONGEST_EDGE}&maxHeightPx=${LONGEST_EDGE}&skipHttpRedirect=true`;

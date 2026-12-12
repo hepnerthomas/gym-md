@@ -19,6 +19,7 @@ import {
 
 const BRANCH: Branch = {
   placeId: 'PLACE1',
+  exact: null,
   name: 'Ironhouse Gym Koramangala',
   address: '13, 80 Feet Rd, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India',
   websiteUrl: 'https://ironhouse.example.org/',
@@ -459,6 +460,7 @@ test('placeBranch returns what identifies the branch, including its own page on 
 
   assert.deepEqual(await placeBranch({ text: 'Anytime Fitness Koramangala', near: { lat: 12.93, lng: 77.62 } }, 'KEY', fakeFetch), {
     placeId: 'PLACE9',
+    exact: null,
     name: 'Anytime Fitness',
     address: 'Building no 400, 3rd Block, Koramangala, Bengaluru, Karnataka 560034, India',
     websiteUrl: 'https://www.anytimefitness.com/en-in/locations/bengaluru-karnataka-in-1216',
@@ -479,4 +481,29 @@ test('placeBranch returns what identifies the branch, including its own page on 
   const town = await placeBranch({ text: 'x' }, 'KEY', bare);
   assert.deepEqual([town?.areas, town?.websiteUrl, town?.postalCode, town?.phoneDigits], [['Portland'], null, null, null]);
   assert.equal(await placeBranch({ text: 'nowhere' }, 'KEY', (async () => Response.json({})) as typeof fetch), null);
+});
+
+test('a place number from the link picks the exact branch out of several results, and says when it could not', async () => {
+  const sister = { id: 'SISTER', displayName: { text: 'Cult Koramangala 80ft Rd' }, googleMapsUri: 'https://maps.google.com/?cid=111&g_mp=x', websiteUri: 'https://chain.example.org/gyms/sister' };
+  const meant = { id: 'MEANT', displayName: { text: 'Cult Gym Koramangala 4th Block' }, googleMapsUri: 'https://maps.google.com/?cid=16159818147233832763&g_mp=x', websiteUri: 'https://chain.example.org/gyms/meant' };
+  const bodies: Record<string, unknown>[] = [];
+  const answering = (places: object[]) =>
+    (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return Response.json({ places });
+    }) as typeof fetch;
+
+  // The sister branch ranks first, but the link named the other one.
+  const exact = await placeBranch({ text: 'Cult Koramangala', cid: '16159818147233832763' }, 'KEY', answering([sister, meant]));
+  assert.deepEqual([exact?.placeId, exact?.exact, exact?.websiteUrl], ['MEANT', true, 'https://chain.example.org/gyms/meant']);
+  assert.equal(bodies[0]?.pageSize, 5, 'several results are fetched so that one can be picked');
+
+  // The place in the link is not among the results: the first is only a guess, and is marked as one.
+  const guess = await placeBranch({ text: 'Cult Koramangala', cid: '999' }, 'KEY', answering([sister]));
+  assert.deepEqual([guess?.placeId, guess?.exact], ['SISTER', false]);
+
+  // No number in the link: one result, taken as before.
+  const plain = await placeBranch({ text: 'Cult Koramangala' }, 'KEY', answering([sister, meant]));
+  assert.deepEqual([plain?.placeId, plain?.exact], ['SISTER', null]);
+  assert.equal(bodies[2]?.pageSize, 1);
 });

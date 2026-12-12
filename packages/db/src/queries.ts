@@ -101,6 +101,7 @@ export async function getGymPlace(db: Db, slug: string) {
       lat: gyms.lat,
       lng: gyms.lng,
       placeId: gyms.placeId,
+      mapsUrl: gyms.mapsUrl,
     })
     .from(gyms)
     .where(eq(gyms.slug, slug))

@@ -107,3 +107,40 @@ test('resolveMapsLink never follows a redirect off Google Maps and survives fail
   }) as typeof fetch;
   assert.equal((await resolveMapsLink(link, failing)).lat, null);
 });
+
+test("reads Google's number for the place from every way a link writes it", () => {
+  // The Maps app's share sheet: the name in q=, the place in ftid=.
+  const shared = parseMapsLink(
+    'https://maps.google.com?q=19,%20Cult%20Gym%20Koramangala%204th%20Block,%20Bengaluru%20560047&ftid=0x3bae1485028d01b5:0xe04334fc8cc89f3b&entry=gps&g_st=ic',
+  );
+  assert.equal(shared?.cid, '16159818147233832763');
+  assert.equal(shared?.placeName, '19, Cult Gym Koramangala 4th Block, Bengaluru 560047');
+  assert.equal(shared?.lat, null);
+
+  // A browser's address bar: the same pair inside the path's data field.
+  const full = parseMapsLink(
+    'https://www.google.com/maps/place/Aurum+Fitness/@12.93,77.63,17z/data=!4m6!3m5!1s0x3bae15035e0d424f:0xe70233c9a9f95cab!8m2!3d12.9332342!4d77.6311246',
+  );
+  assert.equal(full?.cid, '16645924113947909291');
+  assert.equal(full?.placeName, 'Aurum Fitness');
+
+  assert.equal(parseMapsLink('https://maps.google.com/?cid=16645924113947909291')?.cid, '16645924113947909291');
+  assert.equal(parseMapsLink('https://www.google.com/maps/place/Some+Gym/@12.9,77.6,17z')?.cid, null);
+  assert.equal(parseMapsLink('https://maps.google.com/?q=12.93,77.63')?.placeName, null, 'coordinates are not a name');
+  assert.equal(parseMapsLink('https://maps.app.goo.gl/abc')?.cid, null, 'a share link says nothing until it is followed');
+});
+
+test('resolveMapsLink carries the place number over from where a share link leads', async () => {
+  const link = parseMapsLink('https://maps.app.goo.gl/abc123');
+  assert.ok(link);
+  const redirecting = (async () =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        location:
+          'https://www.google.com/maps/place/Aurum+Fitness/@12.93,77.63,17z/data=!4m6!3m5!1s0x3bae15035e0d424f:0xe70233c9a9f95cab!8m2!3d12.9332342!4d77.6311246',
+      },
+    })) as typeof fetch;
+  const resolved = await resolveMapsLink(link, redirecting);
+  assert.deepEqual([resolved.cid, resolved.placeName, resolved.lat], ['16645924113947909291', 'Aurum Fitness', 12.9332342]);
+});

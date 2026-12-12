@@ -18,6 +18,7 @@ import {
   readGymWebsite,
   systemResolveHost,
 } from '../packages/extract/src/index.ts';
+import { parseMapsLink, resolveMapsLink } from '../packages/db/src/maps-link.ts';
 
 const queries = process.argv.slice(2);
 if (queries.length === 0) {
@@ -34,6 +35,7 @@ if (queries.length === 0) {
 if (queries[0] === 'fixtures') {
   const branch = {
     placeId: 'FIXTURE',
+    exact: null,
     name: 'Ironhouse Gym Koramangala',
     address: '13, 80 Feet Rd, 4th Block, Koramangala, Bengaluru, Karnataka 560034, India',
     websiteUrl: 'https://ironhouse.example.org/',
@@ -100,13 +102,34 @@ const resolveHost = async (hostname: string): Promise<string[]> => {
 };
 
 for (const query of queries) {
-  console.log(`\n=== ${query}`);
-  const branch = await placeBranch({ text: query }, process.env.GOOGLE_MAPS_API_KEY ?? '');
+  console.log(`\n=== ${query.slice(0, 110)}`);
+  // A Google Maps link is handled the way the Add form handles it; anything else is searched as typed.
+  const parsed = /^https?:\/\//i.test(query) ? parseMapsLink(query) : null;
+  const link = parsed ? await resolveMapsLink(parsed) : null;
+  if (/^https?:\/\//i.test(query)) {
+    if (!link) {
+      console.log('Not a Google Maps link.');
+      continue;
+    }
+    console.log(`link:     name "${link.placeName ?? ''}" | point ${link.lat ?? '-'},${link.lng ?? '-'} | place number ${link.cid ?? '(none)'}`);
+    if (!link.placeName) {
+      console.log('The link carries no name; the form would use the typed gym name and city.');
+      continue;
+    }
+  }
+  const branch = await placeBranch(
+    link
+      ? { text: link.placeName ?? '', near: link.lat !== null && link.lng !== null ? { lat: link.lat, lng: link.lng } : null, cid: link.cid }
+      : { text: query },
+    process.env.GOOGLE_MAPS_API_KEY ?? '',
+  );
   if (!branch) {
     console.log('Google Maps has no match.');
     continue;
   }
   console.log(`place:    ${branch.name} | ${branch.address}`);
+  console.log(`exact:    ${branch.exact === null ? 'not checked (the link carries no place number)' : branch.exact ? 'yes, this is the place the link points at' : 'NO: the search did not return the place in the link'}`);
+  if (branch.exact === false) continue;
   console.log(`website:  ${branch.websiteUrl ?? '(none listed)'}`);
   if (!branch.websiteUrl) continue;
 

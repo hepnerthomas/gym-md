@@ -22,6 +22,13 @@ const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 type MediaType = (typeof MEDIA_TYPES)[number];
 
 const problem = (status: number, error: string) => Response.json({ error }, { status });
+
+/**
+ * The link named one exact place and the search returned others: most likely
+ * sister branches. Reading one of those would list the wrong gym's equipment.
+ */
+const WRONG_PLACE =
+  'Google Maps search did not return the exact place in that link, only others with a similar name. Nothing was read, so that the wrong branch is not listed. Tick the list by hand.';
 const text = (value: FormDataEntryValue | null, max: number): string =>
   (typeof value === 'string' ? value : '').replace(/\s+/g, ' ').trim().slice(0, max);
 
@@ -71,12 +78,13 @@ export async function POST(request: Request) {
     if (query.length < 3) return problem(400, 'Enter the gym name and city, so the gym can be found on Google Maps.');
     try {
       const found = await googlePlacePhotos(
-        { text: query, near: link.lat !== null && link.lng !== null ? { lat: link.lat, lng: link.lng } : null },
+        { text: query, near: link.lat !== null && link.lng !== null ? { lat: link.lat, lng: link.lng } : null, cid: link.cid },
         process.env.GOOGLE_MAPS_API_KEY ?? '',
         fetch,
         process.env.PLACES_API_BASE,
       );
       if (!found) return problem(404, 'Google Maps has no place matching that link. Tick the list by hand.');
+      if (found.exact === false) return problem(404, WRONG_PLACE);
       place = { placeId: found.placeId, placeName: found.displayName };
       photos = await found.photos(MAX_PHOTOS);
     } catch (error) {
@@ -150,7 +158,7 @@ async function readWebsite(form: FormData, db: ReturnType<typeof getDb>): Promis
   let found;
   try {
     found = await placeBranch(
-      { text: query, near: link.lat !== null && link.lng !== null ? { lat: link.lat, lng: link.lng } : null },
+      { text: query, near: link.lat !== null && link.lng !== null ? { lat: link.lat, lng: link.lng } : null, cid: link.cid },
       process.env.GOOGLE_MAPS_API_KEY ?? '',
       fetch,
       process.env.PLACES_API_BASE,
@@ -160,6 +168,7 @@ async function readWebsite(form: FormData, db: ReturnType<typeof getDb>): Promis
     return problem(502, 'Google Maps could not be reached. Tick the list by hand.');
   }
   if (!found) return problem(404, 'Google Maps has no place matching that link. Tick the list by hand.');
+  if (found.exact === false) return problem(404, WRONG_PLACE);
   const branch = found;
 
   const answer = (website: WebsiteOutcome, rest: Partial<PretickResponse> = {}): Response => {

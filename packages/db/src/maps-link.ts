@@ -11,8 +11,13 @@ export interface MapsLink {
   /** Coordinates, when the link carries them. */
   lat: number | null;
   lng: number | null;
-  /** The place's name as written in the link's path, when it has one. */
+  /** The place's name as written in the link's path or query, when it has one. */
   placeName: string | null;
+  /**
+   * Google's own number for the place, when the link carries it. A search by
+   * name can return a sister branch; this says exactly which place was meant.
+   */
+  cid: string | null;
 }
 
 const GOOGLE_HOST = /^(www\.|maps\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/;
@@ -49,18 +54,36 @@ function coordinates(url: URL): { lat: number; lng: number } | null {
   return null;
 }
 
-function placeName(url: URL): string | null {
-  // A place's search page carries its name as the query.
-  if (url.pathname === '/search') {
-    const query = (url.searchParams.get('q') ?? '').replace(/\s+/g, ' ').trim();
-    return query.length >= 2 ? query.slice(0, 200) : null;
+const COORDINATES_ONLY = /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/;
+
+/**
+ * The place's number, from any of the three ways a link writes it: `cid=` in
+ * decimal, or the second half of a `0x…:0x…` pair in `ftid=` or in the path's
+ * `!1s` field.
+ */
+function placeCid(url: URL): string | null {
+  const decimal = url.searchParams.get('cid');
+  if (decimal && /^\d{5,20}$/.test(decimal)) return decimal;
+  let text = url.pathname + url.search;
+  try {
+    text = decodeURIComponent(text);
+  } catch {
+    // keep the undecoded text
   }
+  const pair = /(?:[?&]ftid=|!1s)0x[0-9a-f]{1,16}:0x([0-9a-f]{1,16})(?![0-9a-f])/i.exec(text);
+  return pair?.[1] ? BigInt(`0x${pair[1]}`).toString() : null;
+}
+
+function placeName(url: URL): string | null {
+  // A place's search page carries its name as the query, and so does a "?q=" Maps link.
+  const query = (url.searchParams.get('q') ?? url.searchParams.get('query') ?? '').replace(/\s+/g, ' ').trim();
+  if (url.pathname === '/search') return query.length >= 2 ? query.slice(0, 200) : null;
   const match = /\/maps\/place\/([^/@]+)/.exec(url.pathname);
-  if (!match?.[1]) return null;
+  if (!match?.[1]) return query.length >= 2 && !COORDINATES_ONLY.test(query) ? query.slice(0, 200) : null;
   try {
     const name = decodeURIComponent(match[1]).replaceAll('+', ' ').replace(/\s+/g, ' ').trim();
     // A path that is only coordinates is not a name.
-    return name.length >= 2 && !/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(name) ? name.slice(0, 200) : null;
+    return name.length >= 2 && !COORDINATES_ONLY.test(name) ? name.slice(0, 200) : null;
   } catch {
     return null;
   }
@@ -87,6 +110,7 @@ export function parseMapsLink(input: string): MapsLink | null {
     lat: point?.lat ?? null,
     lng: point?.lng ?? null,
     placeName: kind === 'full' ? placeName(url) : null,
+    cid: kind === 'full' ? placeCid(url) : null,
   };
 }
 
@@ -121,6 +145,7 @@ export async function resolveMapsLink(
         lat: next.lat ?? found.lat,
         lng: next.lng ?? found.lng,
         placeName: next.placeName ?? found.placeName,
+        cid: next.cid ?? found.cid,
       };
       if (!next.short) break; // a full link redirects no further
       current = next.url;

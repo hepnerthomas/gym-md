@@ -1,4 +1,4 @@
-import { bumpDailyCounter, getDb, getGymPlace } from '@gymmd/db';
+import { bumpDailyCounter, getDb, getGymPlace, parseMapsLink } from '@gymmd/db';
 import { PlacesError, placeSummary } from '@gymmd/extract';
 
 const problem = (status: number, error: string) =>
@@ -33,6 +33,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       {
         placeId: gym.placeId,
         name: gym.name,
+        // The link the contributor pasted may name the exact place; that beats a match by name.
+        cid: gym.mapsUrl ? (parseMapsLink(gym.mapsUrl)?.cid ?? null) : null,
         text: [gym.name, gym.address, gym.city].filter(Boolean).join(', '),
         near: gym.lat !== null && gym.lng !== null ? { lat: gym.lat, lng: gym.lng } : null,
       },

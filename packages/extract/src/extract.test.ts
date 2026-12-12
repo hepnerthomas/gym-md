@@ -203,7 +203,7 @@ test('googlePlacePhotos searches once, then loads each photo into memory without
   const search = requests[0];
   const headers = search?.init?.headers as Record<string, string>;
   assert.equal(headers['X-Goog-Api-Key'], 'KEY');
-  assert.equal(headers['X-Goog-FieldMask'], 'places.id,places.displayName,places.photos');
+  assert.equal(headers['X-Goog-FieldMask'], 'places.id,places.displayName,places.photos,places.googleMapsUri');
   assert.deepEqual(JSON.parse(String(search?.init?.body)), {
     textQuery: 'Some Gym Bangalore',
     pageSize: 1,

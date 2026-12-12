@@ -4,7 +4,7 @@
  * id to be stored, so these are looked up for a page view and never written
  * anywhere.
  */
-import { PlacesError, type PlaceQuery } from './sources.ts';
+import { PlacesError, pickPlace, resultsWanted, type PlaceQuery } from './sources.ts';
 
 export interface PlaceLookup extends PlaceQuery {
   /** Google's place id when it is known; the text search is the fallback. */
@@ -135,7 +135,7 @@ export async function placeSummary(
     }
   }
 
-  const body: Record<string, unknown> = { textQuery: lookup.text, pageSize: 1, languageCode: 'en' };
+  const body: Record<string, unknown> = { textQuery: lookup.text, pageSize: resultsWanted(lookup), languageCode: 'en' };
   if (lookup.near) {
     body.locationBias = {
       circle: { center: { latitude: lookup.near.lat, longitude: lookup.near.lng }, radius: 2000 },
@@ -153,14 +153,22 @@ export async function placeSummary(
   });
   if (!search.ok) throw new PlacesError(search.status, `Places search failed with HTTP ${search.status}`);
   const data = (await search.json()) as { places?: PlaceJson[] };
-  const found = summarise(data.places?.[0], now);
-  if (found && lookup.name && !sameGym(lookup.name, found.name)) return null;
+  const { place, exact } = pickPlace(data.places, lookup.cid);
+  const found = summarise(place, now);
+  // A result matched by Google's own number is the place, whatever it is called now.
+  if (found && !exact && lookup.name && !sameGym(lookup.name, found.name)) return null;
   return found;
 }
 
 /** What identifies one branch: enough to tell its page from another branch's. Used for one request and not stored. */
 export interface Branch {
   placeId: string;
+  /**
+   * True when this is provably the place the pasted link pointed at (Google's
+   * number matched), false when the link named a place the search did not
+   * return, and null when the link carried no number to check.
+   */
+  exact: boolean | null;
   name: string;
   address: string;
   /** The website Google lists for this place. For a chain this is usually the branch's own page. */
@@ -192,7 +200,7 @@ export async function placeBranch(
   baseUrl: string = PLACES,
 ): Promise<Branch | null> {
   const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-  const body: Record<string, unknown> = { textQuery: query.text, pageSize: 1, languageCode: 'en' };
+  const body: Record<string, unknown> = { textQuery: query.text, pageSize: resultsWanted(query), languageCode: 'en' };
   if (query.near) {
     body.locationBias = {
       circle: { center: { latitude: query.near.lat, longitude: query.near.lng }, radius: 2000 },
@@ -204,7 +212,7 @@ export async function placeBranch(
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': apiKey,
       'X-Goog-FieldMask':
-        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber',
+        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.googleMapsUri',
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
@@ -218,9 +226,10 @@ export async function placeBranch(
       formattedAddress?: string;
       addressComponents?: AddressComponent[];
       nationalPhoneNumber?: string;
+      googleMapsUri?: string;
     }[];
   };
-  const place = data.places?.[0];
+  const { place, exact } = pickPlace(data.places, query.cid);
   if (!place?.id) return null;
 
   const parts = place.addressComponents ?? [];
@@ -236,6 +245,7 @@ export async function placeBranch(
   const phone = (place.nationalPhoneNumber ?? '').replace(/\D+/g, '');
   return {
     placeId: place.id,
+    exact,
     name: place.displayName?.text ?? '',
     address: place.formattedAddress ?? '',
     websiteUrl: website,
