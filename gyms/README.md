@@ -25,3 +25,6 @@ Paste the whole file into a chat with Claude and ask for a workout. The Copy for
 each gym's page does this in one step.
 
 Files written by the site are produced with `pnpm gyms:export`.
+
+The records under `gb/` and `us/` come from the first version of this repository and keep its
+format: an equipment list, sources and a last-checked date.

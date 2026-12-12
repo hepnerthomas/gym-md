@@ -4,7 +4,7 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { assets, claims, extractionRuns, gymEquipment, gyms, submissionItems, submissions } from './schema.ts';
 
 /**
- * The fields GymMD-PRD.md lists for each table ("Tables (Postgres)"), plus
+ * The fields the original plan lists for each table ("Tables (Postgres)"), plus
  * `verification` and `source` from its "Verification levels" paragraph. The
  * last line of each list holds the approved additions (see schema.ts).
  */

@@ -1,6 +1,6 @@
 /**
  * GymMD data model. Field names follow the "Data model" section of
- * GymMD-PRD.md. Additions beyond the fields that section lists are marked
+ * the project's original plan. Additions beyond the fields that section lists are marked
  * "Addition" below; each stores behaviour the product needs.
  *
  * `equipment_id` columns hold ids from packages/taxonomy/equipment.json. The

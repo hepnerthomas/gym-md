@@ -2,7 +2,7 @@
 
 GymMD turns photos and videos of a gym into a structured equipment inventory and serves every
 gym's inventory through an MCP server, so Claude can find a gym with the right equipment and plan
-around what is actually there. The full scope is in [GymMD-PRD.md](GymMD-PRD.md).
+around what is actually there.
 
 ## Status
 
@@ -12,7 +12,7 @@ and ticking the equipment it has. There are no accounts, and the site runs witho
 
 With keys set, the form can also read photos and pre-tick the list (see "Photo reading").
 
-Not built yet, from the PRD: reading video, the whole-city bootstrap, the MCP server, and gym claims.
+Not built yet, from the original plan: reading video, the whole-city bootstrap, the MCP server, and gym claims.
 
 ## Requirements
 
@@ -103,7 +103,7 @@ the model must answer in a fixed JSON shape whose equipment ids are limited to t
 are merged across photos: the count is the most seen in any one photo, never the sum. Items the model
 is less than 0.4 sure of are left unticked. A batch that returns an unusable answer is retried once.
 
-For Google Maps photos the stricter rules from the PRD apply: they only show that something is
+For Google Maps photos stricter rules apply: they only show that something is
 there, so every count is 1 and confidence is capped at 0.6. The photos are downloaded into memory
 for the one model call and then dropped: they are never written to disk, stored or served by this
 site. The only Places value stored is the place id.
@@ -220,7 +220,7 @@ The schema is `packages/db/src/schema.ts` and the generated SQL is in `packages/
 `equipment_id` columns hold taxonomy ids; the taxonomy is a file, so there is no foreign key.
 Radius search uses a PostGIS index over `lat` and `lng`.
 
-The schema has every field in the PRD's table list, plus these additions. `lat` and `lng` are
+The schema started from the original plan's table list, plus these additions. `lat` and `lng` are
 optional, because a pasted Maps link does not always carry coordinates.
 
 | Addition | Where | Why |
@@ -233,3 +233,11 @@ optional, because a pasted Maps link does not always carry coordinates.
 | source `user_removed` | `submission_items` | A contributor marking an item as gone |
 | `maps_url` | `gyms` | The Google Maps link a contributor pasted |
 | `submission_id` optional | `extraction_runs` | A photo read that pre-ticks a form belongs to no submission yet |
+
+## Licence and earlier version
+
+The code is under the [MIT License](LICENSE). Gym records are offered under [CC0 1.0](gyms/LICENSE).
+
+This app replaces the first version of the repository, a static directory built from Markdown
+files with GitHub issue forms. Its two gym records are kept, in their original format, under
+`gyms/gb/` and `gyms/us/`; they are not loaded into the app's database yet.
