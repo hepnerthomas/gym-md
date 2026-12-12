@@ -1,0 +1,159 @@
+/**
+ * Live details about a gym from the Google Places API: its rating, how many
+ * reviews it has, and its opening hours. Google's terms allow only the place
+ * id to be stored, so these are looked up for a page view and never written
+ * anywhere.
+ */
+import { PlacesError, type PlaceQuery } from './sources.ts';
+
+export interface PlaceLookup extends PlaceQuery {
+  /** Google's place id when it is known; the text search is the fallback. */
+  placeId?: string | null;
+  /** The gym's name here. A search result that looks like a different gym is dropped. */
+  name?: string;
+}
+
+export interface PlaceSummary {
+  placeId: string;
+  /** The name Google has for the place, shown so a wrong match is easy to spot. */
+  name: string;
+  /** Average rating out of 5; null for a place nobody has rated. */
+  rating: number | null;
+  ratingCount: number | null;
+  /** Null when Google has no opening hours for the place. */
+  openNow: boolean | null;
+  /** Today's hours in the gym's own time zone, for example "5:30 AM – 10:30 PM". */
+  todayHours: string | null;
+  mapsUrl: string | null;
+  reviewsUrl: string | null;
+}
+
+const PLACES = 'https://places.googleapis.com/v1';
+
+const FIELDS = [
+  'id',
+  'displayName',
+  'rating',
+  'userRatingCount',
+  'currentOpeningHours.openNow',
+  'regularOpeningHours.weekdayDescriptions',
+  'utcOffsetMinutes',
+  'googleMapsUri',
+  'googleMapsLinks.reviewsUri',
+];
+
+interface PlaceJson {
+  id?: string;
+  displayName?: { text?: string };
+  rating?: number;
+  userRatingCount?: number;
+  currentOpeningHours?: { openNow?: boolean };
+  regularOpeningHours?: { weekdayDescriptions?: string[] };
+  utcOffsetMinutes?: number;
+  googleMapsUri?: string;
+  googleMapsLinks?: { reviewsUri?: string };
+}
+
+/**
+ * Google lists the week Monday first, each entry prefixed with the day's name.
+ * Picks the entry for the day it is at the gym, without the prefix.
+ */
+export function todayHours(weekdayDescriptions: string[] | undefined, utcOffsetMinutes: number | undefined, now: Date): string | null {
+  if (!weekdayDescriptions || weekdayDescriptions.length !== 7 || utcOffsetMinutes === undefined) return null;
+  const local = new Date(now.getTime() + utcOffsetMinutes * 60_000);
+  const entry = weekdayDescriptions[(local.getUTCDay() + 6) % 7];
+  const hours = entry?.replace(/^[^:]+:\s*/, '').trim();
+  return hours ? hours : null;
+}
+
+/** Words too common in gym names to show that two names mean the same place. */
+const GENERIC = new Set(['gym', 'gyms', 'fitness', 'the', 'and', 'club', 'studio', 'centre', 'center', 'health']);
+
+const words = (name: string): string[] =>
+  name
+    .normalize('NFKD')
+    .replace(/[\p{M}'’]/gu, '') // accents and apostrophes: "Gold's" and "Golds" are one word
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 1);
+
+/**
+ * A text search always returns its best guess, which for an unlisted gym is a
+ * different gym nearby. Two names count as the same place when Google's name
+ * contains the first distinctive word of ours, which is nearly always the
+ * brand ("Aurum", "Golds"). Later words are too often shared by neighbours
+ * ("Barbell", an area name). A name made only of generic words must share any word.
+ */
+export function sameGym(ours: string, googles: string): boolean {
+  const theirs = new Set(words(googles));
+  const mine = words(ours);
+  const brand = mine.find((word) => !GENERIC.has(word));
+  return brand ? theirs.has(brand) : mine.some((word) => theirs.has(word));
+}
+
+const httpsUrl = (value: string | undefined): string | null => (value?.startsWith('https://') ? value : null);
+
+function summarise(place: PlaceJson | undefined, now: Date): PlaceSummary | null {
+  if (!place?.id) return null;
+  return {
+    placeId: place.id,
+    name: place.displayName?.text ?? '',
+    rating: typeof place.rating === 'number' ? place.rating : null,
+    ratingCount: typeof place.userRatingCount === 'number' ? place.userRatingCount : null,
+    openNow: typeof place.currentOpeningHours?.openNow === 'boolean' ? place.currentOpeningHours.openNow : null,
+    todayHours: todayHours(place.regularOpeningHours?.weekdayDescriptions, place.utcOffsetMinutes, now),
+    mapsUrl: httpsUrl(place.googleMapsUri),
+    reviewsUrl: httpsUrl(place.googleMapsLinks?.reviewsUri),
+  };
+}
+
+/**
+ * One Places request per call: Place Details when the place id is known,
+ * otherwise a Text Search for the gym's name and address. A stored place id
+ * Google no longer recognises falls back to the search. Returns null when
+ * nothing matches, or when the search turns up a differently named place.
+ */
+export async function placeSummary(
+  lookup: PlaceLookup,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  /** Override for tests that run a stand-in Places server. */
+  baseUrl: string = PLACES,
+  now: Date = new Date(),
+): Promise<PlaceSummary | null> {
+  const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+
+  if (lookup.placeId) {
+    const details = await fetchImpl(`${api}/places/${encodeURIComponent(lookup.placeId)}?languageCode=en`, {
+      headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': FIELDS.join(',') },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (details.ok) return summarise((await details.json()) as PlaceJson, now);
+    // 400 and 404 mean the id is stale or malformed; anything else is a real failure.
+    if (details.status !== 400 && details.status !== 404) {
+      throw new PlacesError(details.status, `Place details failed with HTTP ${details.status}`);
+    }
+  }
+
+  const body: Record<string, unknown> = { textQuery: lookup.text, pageSize: 1, languageCode: 'en' };
+  if (lookup.near) {
+    body.locationBias = {
+      circle: { center: { latitude: lookup.near.lat, longitude: lookup.near.lng }, radius: 2000 },
+    };
+  }
+  const search = await fetchImpl(`${api}/places:searchText`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': FIELDS.map((field) => `places.${field}`).join(','),
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!search.ok) throw new PlacesError(search.status, `Places search failed with HTTP ${search.status}`);
+  const data = (await search.json()) as { places?: PlaceJson[] };
+  const found = summarise(data.places?.[0], now);
+  if (found && lookup.name && !sameGym(lookup.name, found.name)) return null;
+  return found;
+}

@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { extractInventory, presenceOnly, type CreateMessage } from './extract.ts';
 import { reconcile } from './reconcile.ts';
 import { BATCH_RESULT_SCHEMA, parseBatchResult } from './schema.ts';
+import { placeSummary, sameGym, todayHours } from './places.ts';
 import { googlePlacePhotos, PlacesError } from './sources.ts';
 import type { Photo } from './types.ts';
 
@@ -223,4 +224,125 @@ test('googlePlacePhotos searches once, then loads each photo into memory without
   assert.equal(await googlePlacePhotos({ text: 'nowhere' }, 'KEY', none), null);
   const denied = (async () => new Response('no', { status: 403 })) as typeof fetch;
   await assert.rejects(googlePlacePhotos({ text: 'x' }, 'KEY', denied), PlacesError);
+});
+
+const WEEK = [
+  'Monday: 5:30 AM – 10:30 PM',
+  'Tuesday: 5:30 AM – 10:30 PM',
+  'Wednesday: 5:30 AM – 10:30 PM',
+  'Thursday: 5:30 AM – 10:30 PM',
+  'Friday: 5:30 AM – 10:30 PM',
+  'Saturday: 6:00 AM – 9:00 PM',
+  'Sunday: Closed',
+];
+
+test('todayHours picks the day it is at the gym, not the day it is in UTC', () => {
+  // Saturday 20:00 UTC is already Sunday 01:30 in India (UTC+5:30).
+  const saturdayEvening = new Date('2026-12-12T20:00:00Z');
+  assert.equal(todayHours(WEEK, 330, saturdayEvening), 'Closed');
+  assert.equal(todayHours(WEEK, 0, saturdayEvening), '6:00 AM – 9:00 PM');
+  // Saturday 03:00 UTC is still Friday evening in Los Angeles (UTC-8).
+  assert.equal(todayHours(WEEK, -480, new Date('2026-12-12T03:00:00Z')), '5:30 AM – 10:30 PM');
+  assert.equal(todayHours(undefined, 330, saturdayEvening), null);
+  assert.equal(todayHours(WEEK, undefined, saturdayEvening), null);
+  assert.equal(todayHours(WEEK.slice(0, 3), 330, saturdayEvening), null);
+});
+
+test('placeSummary asks for details by place id, and searches by name when there is no usable id', async () => {
+  const requests: { url: string; init?: RequestInit }[] = [];
+  const place = {
+    id: 'PLACE123',
+    displayName: { text: 'Some Gym' },
+    rating: 4.6,
+    userRatingCount: 154,
+    currentOpeningHours: { openNow: true },
+    regularOpeningHours: { weekdayDescriptions: WEEK },
+    utcOffsetMinutes: 330,
+    googleMapsUri: 'https://maps.google.com/?cid=1',
+    googleMapsLinks: { reviewsUri: 'https://www.google.com/maps/place//data=reviews' },
+  };
+  const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    requests.push({ url, init });
+    if (url.includes('/places/STALE')) return new Response('gone', { status: 404 });
+    if (url.includes('/places/DOWN')) return new Response('busy', { status: 503 });
+    if (url.endsWith('/places:searchText')) return Response.json({ places: [place] });
+    return Response.json(place);
+  }) as typeof fetch;
+  const now = new Date('2026-12-12T06:00:00Z'); // Saturday 11:30 in India
+
+  const expected = {
+    placeId: 'PLACE123',
+    name: 'Some Gym',
+    rating: 4.6,
+    ratingCount: 154,
+    openNow: true,
+    todayHours: '6:00 AM – 9:00 PM',
+    mapsUrl: 'https://maps.google.com/?cid=1',
+    reviewsUrl: 'https://www.google.com/maps/place//data=reviews',
+  };
+
+  // A known id: one Place Details request, nothing else.
+  assert.deepEqual(await placeSummary({ placeId: 'PLACE123', text: 'Some Gym' }, 'KEY', fakeFetch, undefined, now), expected);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0]?.url, 'https://places.googleapis.com/v1/places/PLACE123?languageCode=en');
+  const detailHeaders = requests[0]?.init?.headers as Record<string, string>;
+  assert.equal(detailHeaders['X-Goog-Api-Key'], 'KEY');
+  assert.ok(detailHeaders['X-Goog-FieldMask']?.startsWith('id,displayName,rating,userRatingCount'));
+  assert.ok(!detailHeaders['X-Goog-FieldMask']?.includes('reviews,'), 'review text is not requested');
+
+  // No id: one Text Search request, biased to the gym's location.
+  requests.length = 0;
+  assert.deepEqual(
+    await placeSummary({ text: 'Some Gym Bangalore', near: { lat: 12.9, lng: 77.6 } }, 'KEY', fakeFetch, undefined, now),
+    expected,
+  );
+  assert.equal(requests.length, 1);
+  const searchHeaders = requests[0]?.init?.headers as Record<string, string>;
+  assert.ok(searchHeaders['X-Goog-FieldMask']?.split(',').every((field) => field.startsWith('places.')));
+  assert.deepEqual(JSON.parse(String(requests[0]?.init?.body)), {
+    textQuery: 'Some Gym Bangalore',
+    pageSize: 1,
+    languageCode: 'en',
+    locationBias: { circle: { center: { latitude: 12.9, longitude: 77.6 }, radius: 2000 } },
+  });
+
+  // An id Google no longer knows falls back to the search; an outage does not.
+  requests.length = 0;
+  assert.deepEqual(await placeSummary({ placeId: 'STALE', text: 'Some Gym' }, 'KEY', fakeFetch, undefined, now), expected);
+  assert.equal(requests.length, 2);
+  await assert.rejects(placeSummary({ placeId: 'DOWN', text: 'Some Gym' }, 'KEY', fakeFetch, undefined, now), PlacesError);
+
+  // Missing pieces come back as null, and only https links are passed on.
+  const bare = (async () => Response.json({ places: [{ id: 'P2', googleMapsUri: 'javascript:alert(1)' }] })) as typeof fetch;
+  assert.deepEqual(await placeSummary({ text: 'Bare Gym' }, 'KEY', bare, undefined, now), {
+    placeId: 'P2',
+    name: '',
+    rating: null,
+    ratingCount: null,
+    openNow: null,
+    todayHours: null,
+    mapsUrl: null,
+    reviewsUrl: null,
+  });
+  const none = (async () => Response.json({})) as typeof fetch;
+  assert.equal(await placeSummary({ text: 'nowhere' }, 'KEY', none), null);
+
+  // A search that finds a differently named gym nearby is no match; a known id is trusted.
+  requests.length = 0;
+  assert.equal(await placeSummary({ text: 'Ironworks Barbell Club', name: 'Ironworks Barbell Club' }, 'KEY', fakeFetch, undefined, now), null);
+  assert.deepEqual(await placeSummary({ text: 'Some Gym', name: 'Some Gym Koramangala' }, 'KEY', fakeFetch, undefined, now), expected);
+  assert.deepEqual(await placeSummary({ placeId: 'PLACE123', text: 'x', name: 'Renamed Since' }, 'KEY', fakeFetch, undefined, now), expected);
+});
+
+test('sameGym needs the brand word in common, and ignores case, accents and apostrophes', () => {
+  assert.ok(sameGym('Aurum Fitness', 'Aurum Fitness Kormangala'));
+  assert.ok(sameGym("Gold's Gym - Indiranagar", 'GOLDS GYM'));
+  assert.ok(sameGym('Café Athlétique', 'Cafe Athletique Paris'));
+  assert.ok(sameGym('The Iron Yard', 'Iron Yard Gym & Fitness'));
+  assert.ok(!sameGym('Pulse Fitness', 'Anytime Fitness'));
+  assert.ok(!sameGym('Ironworks Barbell Club', 'Iron Barbell Strength GYM'), 'a shared later word is not enough');
+  assert.ok(!sameGym('Ironworks Barbell Club', 'The Fitness Club'));
+  assert.ok(sameGym('The Gym', 'The Gym Group'), 'names made only of generic words fall back to any shared word');
+  assert.ok(!sameGym('The Gym', 'Anytime Fitness'));
 });

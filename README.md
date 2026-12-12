@@ -67,7 +67,7 @@ Not built yet: `pnpm bootstrap --city <name>` and the eval script.
 | --- | --- |
 | `/` | What GYM.md is, with the newest gym's file |
 | `/gyms` | Directory: search by name or area, filter by city and by equipment a gym must have |
-| `/gyms/<slug>` | A gym's equipment, Copy for Claude, Download GYM.md, Update this gym |
+| `/gyms/<slug>` | A gym's equipment, Copy for Claude, Download GYM.md, Update this gym, and its live Google Maps rating and hours when a Google key is set |
 | `/gyms/<slug>.md`, `/gyms/<slug>.json` | The raw file and its JSON form |
 | `/add` | Add a gym; `/add?gym=<slug>` updates one, starting from its current list |
 | `/taxonomy.json`, `/sitemap.xml` | The equipment list and the sitemap |
@@ -229,6 +229,29 @@ flag, optional `attributes` (an `enum` such as plate type, or a `range` such as 
 `muscle_groups`. An id, name or alias may belong to only one item, so any term a person types
 resolves to at most one piece of equipment. Run `pnpm taxonomy:validate` after every edit.
 
+## Google Maps rating and hours
+
+With `GOOGLE_MAPS_API_KEY` set, a gym's page shows its Google rating, review count, whether it is
+open now and today's hours, with a link to its reviews on Google Maps. The browser asks
+`/api/gyms/<slug>/google` after the page loads; the page itself never waits on Google.
+
+- **Nothing is stored.** Google allows keeping the place id and nothing else, so every view is a
+  fresh request and the rating and hours are not part of `GYM.md`.
+- **One paid request per view.** Place Details when the gym's place id is known, otherwise a Text
+  Search for its name and address. Both bill as Places "Enterprise" requests (rating and opening
+  hours are Enterprise fields). Review text is not requested: it bills at a higher rate and comes
+  with author-attribution rules.
+- **Capped.** `PLACE_LOOKUPS_PER_DAY` (default 100) stops lookups for the rest of the UTC day once
+  reached; the count is kept in `daily_counters`. Requests that a browser marks as coming from
+  another site are refused.
+- **Wrong matches are dropped.** A text search always returns its best guess. If the place Google
+  finds does not carry the first distinctive word of the gym's name, nothing is shown.
+- **Peak times are not available.** Google shows a "popular times" chart in Maps but does not offer
+  it through the Places API. The form's own "Peak times" field is what a gym page shows.
+
+Tested against the real service on 12 December 2026, by place id and by name search, in a browser
+at 375 and 1200 pixels wide.
+
 ## Database
 
 The schema is `packages/db/src/schema.ts` and the generated SQL is in `packages/db/migrations/`.
@@ -248,6 +271,7 @@ optional, because a pasted Maps link does not always carry coordinates.
 | source `user_removed` | `submission_items` | A contributor marking an item as gone |
 | `maps_url` | `gyms` | The Google Maps link a contributor pasted |
 | `submission_id` optional | `extraction_runs` | A photo read that pre-ticks a form belongs to no submission yet |
+| table `daily_counters` | new | How many times a paid outside service was called today, so a daily cap holds across servers |
 
 ## Licence and earlier version
 

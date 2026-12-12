@@ -323,6 +323,65 @@ pre {
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
+/* Live rating and hours from Google Maps. The empty box holds the space while they load. */
+.place {
+  min-height: 3.25rem;
+  margin-top: 0.875rem;
+}
+
+.place-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.place-rating strong {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.place-rating [aria-hidden] {
+  color: var(--amber);
+}
+
+.place-count {
+  color: var(--steel);
+}
+
+.place-open {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.place-closed {
+  color: var(--red);
+  font-weight: 500;
+}
+
+.place-source {
+  margin-top: 0.125rem;
+  color: var(--steel);
+  font-size: 0.8125rem;
+}
+
+/* Google's attribution rules: the words unaltered, regular weight, on one line. */
+.place-google {
+  color: #5e5e5e;
+  font-family: Roboto, var(--sans);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .notice {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;

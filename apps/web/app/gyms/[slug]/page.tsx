@@ -12,6 +12,7 @@ import {
 } from '@gymmd/db';
 import { FRESHNESS_LABELS, VERIFICATION_LABELS, formatDate, siteUrl } from '@/lib/site';
 import { CopyButton } from './copy-button';
+import { GooglePlace } from './google-place';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -62,6 +63,7 @@ export default async function GymPage({ params, searchParams }: Props) {
           </span>
         )}
       </p>
+      {process.env.GOOGLE_MAPS_API_KEY && <GooglePlace slug={gym.slug} />}
 
       <div className="actions">
         <CopyButton text={`${COPY_FOR_CLAUDE_PREAMBLE}\n\n${markdown}`} />

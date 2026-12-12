@@ -90,3 +90,20 @@ export function listCities(db: Db) {
 export function listGymSlugs(db: Db) {
   return db.select({ slug: gyms.slug }).from(gyms).orderBy(asc(gyms.slug));
 }
+
+/** What is needed to find a gym on Google Maps; null when there is no such gym. */
+export async function getGymPlace(db: Db, slug: string) {
+  const [row] = await db
+    .select({
+      name: gyms.name,
+      city: gyms.city,
+      address: gyms.address,
+      lat: gyms.lat,
+      lng: gyms.lng,
+      placeId: gyms.placeId,
+    })
+    .from(gyms)
+    .where(eq(gyms.slug, slug))
+    .limit(1);
+  return row ?? null;
+}

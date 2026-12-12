@@ -10,7 +10,9 @@ import { createDb, type Db } from './client.ts';
 import { renderGymMarkdown } from './export.ts';
 import { listGymSummaries } from './queries.ts';
 import { getGymRecord } from './record.ts';
-import { gymEquipment, gyms, submissionItems, submissions } from './schema.ts';
+import { getGymPlace } from './queries.ts';
+import { bumpDailyCounter } from './runs.ts';
+import { dailyCounters, gymEquipment, gyms, submissionItems, submissions } from './schema.ts';
 import { checkInventory, type InventoryItemInput } from './inventory.ts';
 import { submitMemberInventory } from './submit.ts';
 
@@ -220,5 +222,35 @@ describe('submitMemberInventory', { skip: process.env.DATABASE_URL ? false : 'DA
     const invalid = await submitMemberInventory(db, { mode: 'update', slug, items: [item('sled')] });
     assert.ok(!invalid.ok && invalid.code === 'invalid');
     assert.equal((await getGymRecord(db, slug))?.contributors, 3);
+  });
+});
+
+describe('daily counters', { skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, () => {
+  const name = `test_${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  let db: Db;
+  let close: () => Promise<void>;
+
+  before(() => {
+    ({ db, close } = createDb({ max: 4 }));
+  });
+
+  after(async () => {
+    await db.delete(dailyCounters).where(eq(dailyCounters.name, name));
+    await close();
+  });
+
+  test('bumpDailyCounter counts per day and never hands two callers the same number', async () => {
+    const monday = new Date('2026-12-14T23:59:00Z');
+    const tuesday = new Date('2026-12-15T00:01:00Z');
+    assert.equal(await bumpDailyCounter(db, name, monday), 1);
+    assert.equal(await bumpDailyCounter(db, name, monday), 2);
+    assert.equal(await bumpDailyCounter(db, name, tuesday), 1);
+
+    const racing = await Promise.all(Array.from({ length: 8 }, () => bumpDailyCounter(db, name, tuesday)));
+    assert.deepEqual([...racing].sort((a, b) => a - b), [2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  test('getGymPlace returns null for a slug with no gym', async () => {
+    assert.equal(await getGymPlace(db, 'no-such-gym'), null);
   });
 });

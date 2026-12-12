@@ -11,6 +11,7 @@ import {
   boolean,
   check,
   customType,
+  date,
   doublePrecision,
   index,
   integer,
@@ -276,6 +277,20 @@ export const claims = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (t) => [uniqueIndex('claims_token_key').on(t.token), index('claims_gym_id_idx').on(t.gymId)],
+);
+
+/**
+ * Addition: how many times a metered outside service was called on a day, so a
+ * daily cap holds across servers. One row per counter per day.
+ */
+export const dailyCounters = pgTable(
+  'daily_counters',
+  {
+    name: text('name').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.name, t.day] })],
 );
 
 // ── Row types ───────────────────────────────────────────────────────────────
