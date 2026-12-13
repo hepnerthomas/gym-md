@@ -149,11 +149,18 @@ from the contributor's own photos keep the counts the model saw.
 Videos are not uploaded. The browser takes still frames from the video (spread evenly through it)
 and sends those with any photos, at most 12 pictures per read, each shrunk to 1280 pixels.
 
-What one publish costs, at list prices in December 2026 with `claude-opus-5-5`: one Places search
-and up to ten Places photos (about 10 cents beyond the free monthly allowance), a photo read (about
-23 cents for ten photos), and a website read (6 to 8 cents, plus about 15 for its pictures).
-`PHOTO_READS_PER_DAY` (default 100) caps model reads site-wide; a publish uses up to three.
-`EXTRACTION_MODEL=claude-sonnet-5-5` halves the model cost.
+What one publish costs, at list prices in December 2026: one Places search and up to ten Places
+photos (about 10 cents beyond the free monthly allowance), a read of those photos by
+`claude-haiku-5-5` (about half a cent), and a website read (6 to 8 cents for its text with
+`claude-opus-5-5`, well under a cent for its pictures). `PHOTO_READS_PER_DAY` (default 100) caps
+model reads site-wide; a publish uses up to three.
+
+Two settings choose the models. `PUBLIC_PHOTO_MODEL` (default `claude-haiku-5-5`) reads public
+photos: a gym's Google Maps photos and its website's pictures. `EXTRACTION_MODEL` (default
+`claude-opus-5-5`) reads a contributor's own photos and a website's text. One comparison on the same
+ten Maps photos of a real gym, 12 December 2026: Opus listed 11 items for 20.5 cents, Sonnet 9 for
+10.6 cents, Haiku 7 for 0.6 cents; Haiku missed two items the other two both rated highly.
+`node eval/compare-models.ts <maps link>` repeats it for any gym.
 
 The gym's name, city and area are stored from its Google Maps listing, and every gym page links
 back to the gym on Google Maps.

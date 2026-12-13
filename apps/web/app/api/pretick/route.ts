@@ -73,6 +73,14 @@ async function uploadedPhotos(form: FormData): Promise<Photo[] | string> {
   return photos;
 }
 
+/**
+ * The model for public photos: a gym's Google Maps photos and the pictures on
+ * its website. They are poor material whichever model reads them, the list
+ * they give is flagged as limited, and they are most of what gets read, so the
+ * cheapest model does it. A contributor's own photos keep the main model.
+ */
+const publicPhotoModel = (): string => process.env.PUBLIC_PHOTO_MODEL ?? 'claude-haiku-5-5';
+
 interface PhotoReadResult {
   items: ReadItem[];
   unknownItems: string[];
@@ -81,12 +89,12 @@ interface PhotoReadResult {
 }
 
 /** One model pass over the photos. Records the run; never throws. */
-async function readPhotos(db: Db, photos: Photo[], label: string): Promise<PhotoReadResult> {
+async function readPhotos(db: Db, photos: Photo[], label: string, model?: string): Promise<PhotoReadResult> {
   const nothing = { items: [], unknownItems: [], read: 0, failed: photos.length };
   const startedAt = new Date();
   let result;
   try {
-    result = await extractInventory(photos, { create: anthropicCreateMessage() });
+    result = await extractInventory(photos, { create: anthropicCreateMessage(), model });
   } catch (error) {
     console.error(`[pretick] ${label}: extraction failed:`, error instanceof Error ? error.message : error);
     return nothing;
@@ -208,7 +216,7 @@ async function readWebsite(db: Db, branch: Branch): Promise<WebsiteReadResult> {
 
   // The site's own photos of this branch. Like any public photo they show that something is there, not how many.
   const photos = await pictures;
-  const seen = photos.length > 0 ? await readPhotos(db, photos, `website photos ${page}`) : null;
+  const seen = photos.length > 0 ? await readPhotos(db, photos, `website photos ${page}`, publicPhotoModel()) : null;
   const named = new Set(items.map((item) => item.equipmentId));
   for (const item of presenceOnly((seen?.items ?? []).map((entry) => ({ ...entry, evidenceFrames: [] })))) {
     if (named.has(item.equipmentId)) continue;
@@ -297,7 +305,7 @@ async function autoRead(form: FormData, db: Db, uploads: Photo[]): Promise<Respo
       () => [] as Photo[],
     );
     if (photos.length === 0) return { source: 'none' as const, items: [], unknownItems: [], read: 0, failed: 0 };
-    const read = await readPhotos(db, photos, 'auto maps');
+    const read = await readPhotos(db, photos, 'auto maps', publicPhotoModel());
     // Public listing photos only establish that something is there, never how many.
     return { source: 'maps' as const, ...read, items: presenceOnly(read.items.map((item) => ({ ...item, evidenceFrames: [] }))) };
   })();
