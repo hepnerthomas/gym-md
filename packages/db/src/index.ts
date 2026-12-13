@@ -9,3 +9,4 @@ export * from './inventory.ts';
 export * from './submit.ts';
 export * from './runs.ts';
 export * from './agents.ts';
+export * from './bootstrap.ts';

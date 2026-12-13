@@ -349,6 +349,29 @@ A website read counts against `PHOTO_READS_PER_DAY` and is recorded in `extracti
 which pages it fetched, what tied them to the branch and what the model listed.
 `node eval/website-live.ts fixtures` runs made-up chain pages through the model.
 
+## Bulk import
+
+`/api/bootstrap` lists a city's best-known gyms from what is public about them, with nobody filling
+in the form. It is off unless `BOOTSTRAP_TOKEN` is set (20 characters or more), and every request
+must carry `token=<that value>`; without it the address answers 404.
+
+| Request | What it does |
+| --- | --- |
+| `?action=discover&city=Bengaluru&areas=Koramangala,Indiranagar&limit=120` | Searches Google Maps for gyms in the city and in each area (20 results a search), drops closed places and ones with no photos, and puts the most reviewed ones not yet listed on the city's work list. |
+| `?action=run&city=Bengaluru&n=8&target=100` | Takes the next gyms off the list and reads each one's Maps photos and website, exactly as "Publish gym" does. It answers at once and keeps working, four gyms side by side. It stops taking gyms once `target` are listed. |
+| `?action=status&city=Bengaluru` | Counts by state, what was listed or skipped and why, and what the model reads cost. |
+
+A gym is listed only when at least three items were found; otherwise it is marked `too_little` and
+left out. Every gym listed this way is `unverified`, carries the Limited listing flag and has
+`coverage: public_only` in its file. "Most reviewed" stands in for "top": Google publishes no
+ranking. A row left half-read by a request that died is picked up again after ten minutes.
+
+Model reads made by the import are recorded with `origin = 'bootstrap'` and do not use up
+`PHOTO_READS_PER_DAY`. The import reads website text with `PUBLIC_PHOTO_MODEL` rather than the main
+model, unless `WEBSITE_TEXT_MODEL` names another; on the five test pages in `eval/website-live.ts`
+Haiku judged which branch a page belongs to the same way Opus did. Google charges for each search
+and each photo fetched; the model cost is in `status`, the Google cost is on your Google Cloud bill.
+
 ## Google Maps rating and hours
 
 With `GOOGLE_MAPS_API_KEY` set, a gym's page shows its Google rating, review count, whether it is

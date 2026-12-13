@@ -1,0 +1,119 @@
+/**
+ * The bulk import's work list: gyms found for a city, each waiting to be read
+ * and listed. Rows are claimed a few at a time, so several short requests can
+ * work through a city without stepping on each other, and a run that stops
+ * halfway can be picked up again.
+ */
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import type { Db } from './client.ts';
+import { bootstrapQueue, gyms, type BootstrapStatus } from './schema.ts';
+
+export interface BootstrapCandidate {
+  placeId: string;
+  /** What the search said about the place, kept until the row is worked. */
+  payload: Record<string, unknown>;
+}
+
+/**
+ * Adds candidates to a city's list, most prominent first, skipping places that
+ * are already listed as gyms or already on a list. Returns how many were added.
+ */
+export async function enqueueCandidates(db: Db, city: string, candidates: BootstrapCandidate[]): Promise<number> {
+  if (candidates.length === 0) return 0;
+  const ids = candidates.map((candidate) => candidate.placeId);
+  const [listed, queued, last] = await Promise.all([
+    db.select({ placeId: gyms.placeId }).from(gyms).where(inArray(gyms.placeId, ids)),
+    db.select({ placeId: bootstrapQueue.placeId }).from(bootstrapQueue).where(inArray(bootstrapQueue.placeId, ids)),
+    db.select({ rank: sql<number>`coalesce(max(${bootstrapQueue.rank}), 0)::int` }).from(bootstrapQueue).where(eq(bootstrapQueue.city, city)),
+  ]);
+  const known = new Set([...listed.map((row) => row.placeId), ...queued.map((row) => row.placeId)]);
+  const fresh = candidates.filter((candidate) => !known.has(candidate.placeId));
+  if (fresh.length === 0) return 0;
+  const start = last[0]?.rank ?? 0;
+  await db
+    .insert(bootstrapQueue)
+    .values(fresh.map((candidate, index) => ({ placeId: candidate.placeId, city, rank: start + index + 1, payload: candidate.payload })))
+    .onConflictDoNothing();
+  return fresh.length;
+}
+
+/**
+ * Takes the next `limit` waiting rows for a city and marks them as being
+ * worked, in one statement so two requests never take the same row. A row
+ * left "working" for ten minutes belongs to a request that died, and is taken again.
+ */
+export async function claimCandidates(db: Db, city: string, limit: number): Promise<BootstrapCandidate[]> {
+  const rows = await db
+    .update(bootstrapQueue)
+    .set({ status: 'working', updatedAt: new Date() })
+    .where(
+      inArray(
+        bootstrapQueue.placeId,
+        db
+          .select({ placeId: bootstrapQueue.placeId })
+          .from(bootstrapQueue)
+          .where(
+            and(
+              eq(bootstrapQueue.city, city),
+              sql`(${bootstrapQueue.status} = 'pending' or (${bootstrapQueue.status} = 'working' and ${bootstrapQueue.updatedAt} < now() - interval '10 minutes'))`,
+            ),
+          )
+          .orderBy(asc(bootstrapQueue.rank))
+          .limit(Math.max(1, Math.min(20, limit)))
+          .for('update', { skipLocked: true }),
+      ),
+    )
+    .returning({ placeId: bootstrapQueue.placeId, payload: bootstrapQueue.payload, rank: bootstrapQueue.rank });
+  return rows.sort((a, b) => a.rank - b.rank).map(({ placeId, payload }) => ({ placeId, payload }));
+}
+
+/** Records how a row ended. The search payload is dropped: it has served its purpose. */
+export async function finishCandidate(
+  db: Db,
+  placeId: string,
+  outcome: { status: Exclude<BootstrapStatus, 'pending' | 'working'>; slug?: string | null; items?: number | null; note?: string | null },
+): Promise<void> {
+  await db
+    .update(bootstrapQueue)
+    .set({
+      status: outcome.status,
+      slug: outcome.slug ?? null,
+      items: outcome.items ?? null,
+      note: outcome.note?.slice(0, 300) ?? null,
+      payload: {},
+      updatedAt: new Date(),
+    })
+    .where(eq(bootstrapQueue.placeId, placeId));
+}
+
+export interface BootstrapProgress {
+  city: string;
+  counts: Record<BootstrapStatus, number>;
+  /** When the city's list was started; null for a city with no list. */
+  startedAt: Date | null;
+}
+
+export async function bootstrapProgress(db: Db, city: string): Promise<BootstrapProgress> {
+  const rows = await db
+    .select({ status: bootstrapQueue.status, n: count(), first: sql<Date>`min(${bootstrapQueue.createdAt})` })
+    .from(bootstrapQueue)
+    .where(eq(bootstrapQueue.city, city))
+    .groupBy(bootstrapQueue.status);
+  const counts: Record<BootstrapStatus, number> = { pending: 0, working: 0, published: 0, exists: 0, too_little: 0, failed: 0 };
+  let startedAt: Date | null = null;
+  for (const row of rows) {
+    counts[row.status] = row.n;
+    const first = row.first ? new Date(row.first) : null;
+    if (first && (!startedAt || first < startedAt)) startedAt = first;
+  }
+  return { city, counts, startedAt };
+}
+
+/** The rows that have ended, for a report: what was listed, and why the rest were not. */
+export function bootstrapResults(db: Db, city: string) {
+  return db
+    .select({ slug: bootstrapQueue.slug, status: bootstrapQueue.status, items: bootstrapQueue.items, note: bootstrapQueue.note, rank: bootstrapQueue.rank })
+    .from(bootstrapQueue)
+    .where(and(eq(bootstrapQueue.city, city), sql`${bootstrapQueue.status} not in ('pending', 'working')`))
+    .orderBy(asc(bootstrapQueue.rank));
+}

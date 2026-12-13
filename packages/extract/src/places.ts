@@ -198,12 +198,82 @@ export interface Branch {
   photoNames: string[];
   /** The phone number's digits, without spaces or country prefix handling. */
   phoneDigits: string | null;
+  /** Where the place is. Absent on a branch built by hand. */
+  lat?: number | null;
+  lng?: number | null;
+  /** Google's own link to the place, which carries its number. */
+  mapsUri?: string | null;
+  /** How many people have reviewed it on Google Maps: the nearest thing to a measure of how well known it is. */
+  ratingCount?: number | null;
 }
 
 interface AddressComponent {
   longText?: string;
   shortText?: string;
   types?: string[];
+}
+
+interface BranchJson {
+  id?: string;
+  displayName?: { text?: string };
+  websiteUri?: string;
+  formattedAddress?: string;
+  addressComponents?: AddressComponent[];
+  nationalPhoneNumber?: string;
+  googleMapsUri?: string;
+  photos?: { name?: string }[];
+  location?: { latitude?: number; longitude?: number };
+  userRatingCount?: number;
+  businessStatus?: string;
+}
+
+/** Everything `toBranch` reads, as a field mask for a search. */
+const BRANCH_FIELDS = [
+  'id',
+  'displayName',
+  'websiteUri',
+  'formattedAddress',
+  'addressComponents',
+  'nationalPhoneNumber',
+  'googleMapsUri',
+  'photos',
+  'location',
+  'userRatingCount',
+  'businessStatus',
+]
+  .map((field) => `places.${field}`)
+  .join(',');
+
+function toBranch(place: BranchJson & { id: string }, exact: boolean | null): Branch {
+  const parts = place.addressComponents ?? [];
+  const named = (type: string): string[] =>
+    parts
+      .filter((part) => part.types?.includes(type))
+      .flatMap((part) => [part.longText, part.shortText])
+      .filter((text): text is string => !!text);
+  const unique = (values: string[]): string[] => [...new Set(values)];
+
+  const neighbourhoods = unique([...named('sublocality_level_1'), ...named('neighborhood')]);
+  const website = place.websiteUri && /^https?:\/\//i.test(place.websiteUri) ? place.websiteUri : null;
+  const phone = (place.nationalPhoneNumber ?? '').replace(/\D+/g, '');
+  const { latitude, longitude } = place.location ?? {};
+  return {
+    placeId: place.id,
+    exact,
+    name: place.displayName?.text ?? '',
+    address: place.formattedAddress ?? '',
+    websiteUrl: website,
+    postalCode: named('postal_code')[0] ?? null,
+    areas: neighbourhoods.length > 0 ? neighbourhoods : unique(named('locality')),
+    city: named('locality')[0] ?? named('postal_town')[0] ?? named('administrative_area_level_2')[0] ?? null,
+    photoNames: (place.photos ?? []).map((photo) => photo.name).filter((name): name is string => !!name),
+    streets: unique(named('route')),
+    phoneDigits: phone.length >= 8 ? phone : null,
+    lat: typeof latitude === 'number' ? latitude : null,
+    lng: typeof longitude === 'number' ? longitude : null,
+    mapsUri: place.googleMapsUri?.startsWith('https://') ? place.googleMapsUri : null,
+    ratingCount: typeof place.userRatingCount === 'number' ? place.userRatingCount : null,
+  };
 }
 
 /**
@@ -226,53 +296,65 @@ export async function placeBranch(
   }
   const search = await fetchImpl(`${api}/places:searchText`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Goog-Api-Key': apiKey,
-      'X-Goog-FieldMask':
-        'places.id,places.displayName,places.websiteUri,places.formattedAddress,places.addressComponents,places.nationalPhoneNumber,places.googleMapsUri,places.photos',
-    },
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': BRANCH_FIELDS },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
   if (!search.ok) throw new PlacesError(search.status, `Places search failed with HTTP ${search.status}`);
-  const data = (await search.json()) as {
-    places?: {
-      id?: string;
-      displayName?: { text?: string };
-      websiteUri?: string;
-      formattedAddress?: string;
-      addressComponents?: AddressComponent[];
-      nationalPhoneNumber?: string;
-      googleMapsUri?: string;
-      photos?: { name?: string }[];
-    }[];
-  };
+  const data = (await search.json()) as { places?: BranchJson[] };
   const { place, exact } = pickPlace(data.places, query.cid);
-  if (!place?.id) return null;
+  return place?.id ? toBranch({ ...place, id: place.id }, exact) : null;
+}
 
-  const parts = place.addressComponents ?? [];
-  const named = (type: string): string[] =>
-    parts
-      .filter((part) => part.types?.includes(type))
-      .flatMap((part) => [part.longText, part.shortText])
-      .filter((text): text is string => !!text);
-  const unique = (values: string[]): string[] => [...new Set(values)];
+/**
+ * The gyms a city is known for, most reviewed first: one search for the city
+ * as a whole and one for each area named, twenty results apiece, with repeats
+ * removed. "Most reviewed" stands in for "top": Google publishes no ranking,
+ * and a gym many people have reviewed is one many people use.
+ */
+export async function discoverGyms(
+  where: { city: string; areas?: string[] },
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  /** Override for tests that run a stand-in Places server. */
+  baseUrl: string = PLACES,
+): Promise<{ gyms: Branch[]; searches: number; failed: number }> {
+  const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const queries = [`gyms in ${where.city}`, ...(where.areas ?? []).map((area) => `gyms in ${area}, ${where.city}`)];
+  const found = new Map<string, Branch>();
+  let failed = 0;
 
-  const neighbourhoods = unique([...named('sublocality_level_1'), ...named('neighborhood')]);
-  const website = place.websiteUri && /^https?:\/\//i.test(place.websiteUri) ? place.websiteUri : null;
-  const phone = (place.nationalPhoneNumber ?? '').replace(/\D+/g, '');
-  return {
-    placeId: place.id,
-    exact,
-    name: place.displayName?.text ?? '',
-    address: place.formattedAddress ?? '',
-    websiteUrl: website,
-    postalCode: named('postal_code')[0] ?? null,
-    areas: neighbourhoods.length > 0 ? neighbourhoods : unique(named('locality')),
-    city: named('locality')[0] ?? named('postal_town')[0] ?? named('administrative_area_level_2')[0] ?? null,
-    photoNames: (place.photos ?? []).map((photo) => photo.name).filter((name): name is string => !!name),
-    streets: unique(named('route')),
-    phoneDigits: phone.length >= 8 ? phone : null,
-  };
+  // A few at a time: enough to be quick, few enough not to trip a rate limit.
+  for (let start = 0; start < queries.length; start += 5) {
+    const pages = await Promise.all(
+      queries.slice(start, start + 5).map(async (textQuery): Promise<BranchJson[] | null> => {
+        try {
+          const search = await fetchImpl(`${api}/places:searchText`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': BRANCH_FIELDS },
+            body: JSON.stringify({ textQuery, includedType: 'gym', strictTypeFiltering: true, pageSize: 20, languageCode: 'en' }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!search.ok) return null;
+          return ((await search.json()) as { places?: BranchJson[] }).places ?? [];
+        } catch {
+          return null;
+        }
+      }),
+    );
+    for (const places of pages) {
+      if (!places) {
+        failed++;
+        continue;
+      }
+      for (const place of places) {
+        // A place Google marks as closed, for now or for good, is not worth listing.
+        if (place.businessStatus && place.businessStatus !== 'OPERATIONAL') continue;
+        if (place.id && !found.has(place.id)) found.set(place.id, toBranch({ ...place, id: place.id }, null));
+      }
+    }
+  }
+
+  const gyms = [...found.values()].sort((a, b) => (b.ratingCount ?? 0) - (a.ratingCount ?? 0));
+  return { gyms, searches: queries.length, failed };
 }

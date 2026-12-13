@@ -256,6 +256,8 @@ export const extractionRuns = pgTable(
     costUsd: numeric('cost_usd', { precision: 10, scale: 4, mode: 'number' }).notNull().default(0),
     startedAt: timestamptz('started_at').notNull().defaultNow(),
     finishedAt: timestamptz('finished_at'),
+    /** Addition: `bootstrap` for a bulk import run, which does not count against the form's daily cap. Null for the form. */
+    origin: text('origin'),
   },
   (t) => [
     index('extraction_runs_submission_id_idx').on(t.submissionId),
@@ -291,6 +293,35 @@ export const dailyCounters = pgTable(
     count: integer('count').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.name, t.day] })],
+);
+
+export const BOOTSTRAP_STATUS = ['pending', 'working', 'published', 'exists', 'too_little', 'failed'] as const;
+export type BootstrapStatus = (typeof BOOTSTRAP_STATUS)[number];
+
+/**
+ * Addition: gyms found for a city and waiting to be read and listed by the
+ * bulk import. One row per Google place; `payload` is what the search said
+ * about it, kept only until the row has been worked.
+ */
+export const bootstrapQueue = pgTable(
+  'bootstrap_queue',
+  {
+    placeId: text('place_id').primaryKey(),
+    /** The city the import was asked for, as typed: the batch this row belongs to. */
+    city: text('city').notNull(),
+    /** Position in the city's list, most prominent first. */
+    rank: integer('rank').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: text('status').$type<BootstrapStatus>().notNull().default('pending'),
+    /** The gym's slug once published, or the slug of the gym that was already there. */
+    slug: text('slug'),
+    /** Items listed, for a published row. */
+    items: integer('items'),
+    note: text('note'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('bootstrap_queue_city_status_idx').on(t.city, t.status, t.rank)],
 );
 
 // ── Row types ───────────────────────────────────────────────────────────────

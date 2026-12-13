@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CreateMessage } from './extract.ts';
 import type { Branch } from './places.ts';
-import { placeBranch, tidyPlaceName } from './places.ts';
+import { discoverGyms, placeBranch, tidyPlaceName } from './places.ts';
 import {
   WebsiteError,
   branchEvidence,
@@ -451,6 +451,9 @@ test('placeBranch returns what identifies the branch, including its own page on 
           websiteUri: 'https://www.anytimefitness.com/en-in/locations/bengaluru-karnataka-in-1216',
           formattedAddress: 'Building no 400, 3rd Block, Koramangala, Bengaluru, Karnataka 560034, India',
           nationalPhoneNumber: '081474 75647',
+          location: { latitude: 12.93, longitude: 77.62 },
+          googleMapsUri: 'https://maps.google.com/?cid=9',
+          userRatingCount: 321,
           photos: [{ name: 'places/PLACE9/photos/A' }, {}],
           addressComponents: [
             { longText: '80 Feet Road', shortText: '80 Feet Rd', types: ['route'] },
@@ -476,6 +479,10 @@ test('placeBranch returns what identifies the branch, including its own page on 
     city: 'Bengaluru',
     photoNames: ['places/PLACE9/photos/A'],
     phoneDigits: '08147475647',
+    lat: 12.93,
+    lng: 77.62,
+    mapsUri: 'https://maps.google.com/?cid=9',
+    ratingCount: 321,
   });
   const headers = requests[0]?.init?.headers as Record<string, string>;
   assert.ok(headers['X-Goog-FieldMask']?.includes('places.websiteUri'));
@@ -487,7 +494,7 @@ test('placeBranch returns what identifies the branch, including its own page on 
       places: [{ id: 'P', websiteUri: 'javascript:alert(1)', addressComponents: [{ longText: 'Portland', shortText: 'Portland', types: ['locality'] }] }],
     })) as typeof fetch;
   const town = await placeBranch({ text: 'x' }, 'KEY', bare);
-  assert.deepEqual([town?.areas, town?.websiteUrl, town?.postalCode, town?.phoneDigits], [['Portland'], null, null, null]);
+  assert.deepEqual([town?.areas, town?.websiteUrl, town?.postalCode, town?.phoneDigits, town?.lat, town?.mapsUri, town?.ratingCount], [['Portland'], null, null, null, null, null, null]);
   assert.equal(await placeBranch({ text: 'nowhere' }, 'KEY', (async () => Response.json({})) as typeof fetch), null);
 });
 
@@ -611,4 +618,27 @@ test('fetchWebsiteImages loads real photos into memory and passes over icons, no
   assert.equal(net.fetched.filter((url) => url.endsWith('floor-1.jpg')).length, 1, 'a picture on two pages is fetched once');
 
   assert.equal((await fetchWebsiteImages(pages, BRANCH, net, 1)).length, 1);
+});
+
+test('discoverGyms searches the city and each area, removes repeats and puts the most reviewed first', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const place = (id: string, reviews: number) => ({ id, displayName: { text: `Gym ${id}` }, userRatingCount: reviews, photos: [{ name: `places/${id}/photos/A` }] });
+  const fakeFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    bodies.push(body);
+    const query = String(body.textQuery);
+    if (query.includes('Whitefield')) return new Response('quota', { status: 429 });
+    if (query.includes('Koramangala')) return Response.json({ places: [place('B', 900), place('C', 40), {}] });
+    return Response.json({ places: [place('A', 120), place('B', 900)] });
+  }) as typeof fetch;
+
+  const result = await discoverGyms({ city: 'Bengaluru', areas: ['Koramangala', 'Whitefield'] }, 'KEY', fakeFetch);
+  assert.deepEqual(result.gyms.map((gym) => [gym.placeId, gym.ratingCount]), [['B', 900], ['A', 120], ['C', 40]]);
+  assert.deepEqual({ searches: result.searches, failed: result.failed }, { searches: 3, failed: 1 }, 'a failed search is counted, not fatal');
+  assert.deepEqual(
+    bodies.map((body) => body.textQuery),
+    ['gyms in Bengaluru', 'gyms in Koramangala, Bengaluru', 'gyms in Whitefield, Bengaluru'],
+  );
+  assert.ok(bodies.every((body) => body.includedType === 'gym' && body.pageSize === 20));
+  assert.deepEqual(result.gyms[0]?.photoNames, ['places/B/photos/A']);
 });

@@ -59,6 +59,8 @@ const PRD_TABLES: [name: string, table: PgTable, columns: string[]][] = [
     [
       'id', 'submission_id', 'model', 'prompt_version', 'frames_sent', 'tokens_in', 'tokens_out',
       'cost_usd', 'started_at', 'finished_at',
+      // Addition for the bulk import: which runs were its own.
+      'origin',
     ],
   ],
   ['claims', claims, ['id', 'gym_id', 'email', 'token', 'status', 'created_at']],

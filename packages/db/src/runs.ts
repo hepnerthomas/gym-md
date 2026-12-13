@@ -1,5 +1,5 @@
 /** Records of photo reads, for cost tracking, and the daily caps on paid services. */
-import { count, gt, sql } from 'drizzle-orm';
+import { and, count, eq, gt, sql } from 'drizzle-orm';
 import type { Db } from './client.ts';
 import { dailyCounters, extractionRuns } from './schema.ts';
 
@@ -12,13 +12,27 @@ export interface RunUsage {
   costUsd: number;
 }
 
-export async function recordExtractionRun(db: Db, usage: RunUsage, startedAt: Date): Promise<void> {
-  await db.insert(extractionRuns).values({ ...usage, startedAt, finishedAt: new Date() });
+/** `origin` is `bootstrap` for a bulk import; leave it out for a read the form asked for. */
+export async function recordExtractionRun(db: Db, usage: RunUsage, startedAt: Date, origin?: 'bootstrap'): Promise<void> {
+  await db.insert(extractionRuns).values({ ...usage, startedAt, finishedAt: new Date(), origin: origin ?? null });
 }
 
+/** Reads the form asked for since a point in time, for its daily cap. Bulk import runs are not counted. */
 export async function countExtractionRunsSince(db: Db, since: Date): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(extractionRuns).where(gt(extractionRuns.startedAt, since));
+  const [row] = await db
+    .select({ n: count() })
+    .from(extractionRuns)
+    .where(and(gt(extractionRuns.startedAt, since), sql`${extractionRuns.origin} is distinct from 'bootstrap'`));
   return row?.n ?? 0;
+}
+
+/** What the bulk import has spent on model reads since a point in time. */
+export async function bootstrapSpendSince(db: Db, since: Date): Promise<{ runs: number; costUsd: number }> {
+  const [row] = await db
+    .select({ runs: count(), cost: sql<number>`coalesce(sum(${extractionRuns.costUsd}), 0)::float8` })
+    .from(extractionRuns)
+    .where(and(gt(extractionRuns.startedAt, since), eq(extractionRuns.origin, 'bootstrap')));
+  return { runs: row?.runs ?? 0, costUsd: Number((row?.cost ?? 0).toFixed(4)) };
 }
 
 /**

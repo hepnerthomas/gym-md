@@ -1,0 +1,185 @@
+/**
+ * The bulk import: lists a city's best-known gyms from what is public about
+ * them, without anybody filling in the form. It is switched off unless
+ * BOOTSTRAP_TOKEN is set, and every request must carry that token.
+ *
+ *   ?action=discover&city=Bengaluru&areas=Koramangala,Indiranagar&limit=120
+ *     searches Google Maps for gyms in the city and each area, and puts the
+ *     most reviewed ones that are not listed yet on the city's work list.
+ *   ?action=run&city=Bengaluru&n=8&target=100
+ *     takes the next few gyms off the list and reads them. It answers at once
+ *     and carries on working, so a slow gym cannot time the request out.
+ *   ?action=status&city=Bengaluru
+ *     how far the list has got, what was listed, and what the reading cost.
+ *
+ * Every gym it lists is "unverified" and flagged as limited to what is public,
+ * exactly like one published from the form with only a Maps link.
+ */
+import { timingSafeEqual } from 'node:crypto';
+import { after } from 'next/server';
+import {
+  bootstrapProgress,
+  bootstrapResults,
+  bootstrapSpendSince,
+  claimCandidates,
+  enqueueCandidates,
+  findGymSlugByPlaceId,
+  finishCandidate,
+  getDb,
+  submitMemberInventory,
+  type BootstrapCandidate,
+  type InventoryItemInput,
+} from '@gymmd/db';
+import { discoverGyms, tidyPlaceName, type Branch } from '@gymmd/extract';
+import { photoReading } from '@/lib/photo-reading';
+import { ENOUGH_TO_PUBLISH, TICK_CONFIDENCE, readGym } from '@/lib/public-read';
+
+/** Several gyms are read side by side, each with its photos and website. */
+export const maxDuration = 300;
+
+type Db = ReturnType<typeof getDb>;
+
+const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+
+function allowed(given: string | null): boolean {
+  const expected = process.env.BOOTSTRAP_TOKEN ?? '';
+  if (expected.length < 20 || !given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const tidy = (value: string | null, max: number): string => (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const whole = (value: string | null, fallback: number, min: number, max: number): number => {
+  const n = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+
+/** A row's saved search result, back as the place it describes. Null if it has lost its shape. */
+function asBranch(candidate: BootstrapCandidate): Branch | null {
+  const saved = candidate.payload as Partial<Branch>;
+  if (typeof saved.name !== 'string' || !Array.isArray(saved.photoNames) || !Array.isArray(saved.areas)) return null;
+  return { ...(saved as Branch), placeId: candidate.placeId, exact: null };
+}
+
+/** Reads one gym and lists it if enough was found. Never throws: the row always ends in a state. */
+async function importGym(db: Db, city: string, candidate: BootstrapCandidate): Promise<void> {
+  const done = (outcome: Parameters<typeof finishCandidate>[2]) => finishCandidate(db, candidate.placeId, outcome);
+  try {
+    const branch = asBranch(candidate);
+    if (!branch) return await done({ status: 'failed', note: 'the saved search result is incomplete' });
+    const listed = await findGymSlugByPlaceId(db, branch.placeId);
+    if (listed) return await done({ status: 'exists', slug: listed });
+
+    const reading = await readGym(db, branch, [], 'bootstrap');
+    const items: InventoryItemInput[] = reading.items
+      .filter((item) => item.confidence >= TICK_CONFIDENCE)
+      .map(({ equipmentId, count, attributes, confidence, countUnknown }) => ({ equipmentId, count, attributes, confidence, countUnknown }));
+    const sources = `photos ${reading.photos.read}/${reading.photos.read + reading.photos.failed}, website ${reading.website.result}`;
+    if (items.length < ENOUGH_TO_PUBLISH) {
+      return await done({ status: 'too_little', items: items.length, note: sources });
+    }
+
+    const name = tidyPlaceName(branch.name);
+    const area = branch.areas[0] ?? '';
+    // Two branches of a chain can carry the same name; the second is told apart by its area, then its postcode.
+    const names = [name, area && !name.toLowerCase().includes(area.toLowerCase()) ? `${name} ${area}` : '', branch.postalCode ? `${name} ${branch.postalCode}` : ''];
+    for (const attempt of names.filter(Boolean)) {
+      const result = await submitMemberInventory(db, {
+        mode: 'create',
+        unreviewed: 'maps_bootstrap',
+        name: attempt,
+        city: branch.city ?? city,
+        address: area,
+        mapsUrl: branch.mapsUri ?? `https://www.google.com/maps/place/?q=place_id:${branch.placeId}`,
+        placeId: branch.placeId,
+        lat: branch.lat ?? null,
+        lng: branch.lng ?? null,
+        items,
+      });
+      if (result.ok) return await done({ status: 'published', slug: result.slug, items: items.length, note: sources });
+      if (result.code === 'invalid') return await done({ status: 'failed', items: items.length, note: result.problems.join(' ') });
+      if (result.code !== 'exists') break;
+    }
+    return await done({ status: 'failed', items: items.length, note: 'another gym already has this name' });
+  } catch (error) {
+    console.error(`[bootstrap] ${candidate.placeId} failed:`, error instanceof Error ? error.message : error);
+    await done({ status: 'failed', note: error instanceof Error ? error.message : 'unknown error' }).catch(() => undefined);
+  }
+}
+
+/** Works through the claimed rows, a few side by side. */
+async function importAll(db: Db, city: string, candidates: BootstrapCandidate[], together: number): Promise<void> {
+  const waiting = [...candidates];
+  const worker = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) await importGym(db, city, next);
+  };
+  await Promise.all(Array.from({ length: Math.min(together, candidates.length) }, worker));
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  // Without the token this address looks like any other that does not exist.
+  if (!allowed(url.searchParams.get('token'))) return answer(404, { error: 'Not found.' });
+  if (!photoReading().auto) return answer(503, { error: 'The model and Google Maps keys are not both set.' });
+
+  const action = url.searchParams.get('action');
+  const city = tidy(url.searchParams.get('city'), 60);
+  if (city.length < 2) return answer(400, { error: 'Name the city.' });
+  const db = getDb();
+
+  if (action === 'discover') {
+    const areas = tidy(url.searchParams.get('areas'), 1500)
+      .split(',')
+      .map((area) => area.trim())
+      .filter((area) => area.length > 1)
+      .slice(0, 40);
+    const limit = whole(url.searchParams.get('limit'), 120, 1, 300);
+    const found = await discoverGyms({ city, areas }, process.env.GOOGLE_MAPS_API_KEY ?? '', fetch, process.env.PLACES_API_BASE);
+    // A place nobody has photographed has nothing to read.
+    const worth = found.gyms.filter((gym) => gym.photoNames.length > 0);
+    const added = await enqueueCandidates(
+      db,
+      city,
+      worth.slice(0, limit).map((gym) => ({ placeId: gym.placeId, payload: { ...gym } })),
+    );
+    return answer(200, {
+      city,
+      searches: found.searches,
+      searchesFailed: found.failed,
+      found: found.gyms.length,
+      withPhotos: worth.length,
+      added,
+      top: worth.slice(0, 10).map((gym) => ({ name: gym.name, reviews: gym.ratingCount ?? 0, area: gym.areas[0] ?? null })),
+      progress: (await bootstrapProgress(db, city)).counts,
+    });
+  }
+
+  if (action === 'run') {
+    const target = whole(url.searchParams.get('target'), 100, 1, 1000);
+    const before = await bootstrapProgress(db, city);
+    // Gyms still being read count towards the target, so two requests cannot overshoot it together.
+    const room = target - before.counts.published - before.counts.working;
+    if (room <= 0) return answer(200, { city, claimed: 0, reason: 'target reached', progress: before.counts });
+    const batch = await claimCandidates(db, city, Math.min(room, whole(url.searchParams.get('n'), 6, 1, 12)));
+    if (batch.length > 0) after(() => importAll(db, city, batch, 4));
+    return answer(200, {
+      city,
+      claimed: batch.length,
+      reason: batch.length === 0 ? 'nothing waiting' : 'reading',
+      gyms: batch.map((candidate) => (candidate.payload as { name?: string }).name ?? candidate.placeId),
+      progress: (await bootstrapProgress(db, city)).counts,
+    });
+  }
+
+  if (action === 'status') {
+    const progress = await bootstrapProgress(db, city);
+    const [results, spend] = await Promise.all([
+      bootstrapResults(db, city),
+      bootstrapSpendSince(db, progress.startedAt ?? new Date()),
+    ]);
+    return answer(200, { city, progress: progress.counts, modelSpend: spend, results });
+  }
+
+  return answer(400, { error: 'Unknown action.' });
+}
