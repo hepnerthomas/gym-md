@@ -11,6 +11,8 @@
  *     and carries on working, so a slow gym cannot time the request out.
  *   ?action=status&city=Bengaluru
  *     how far the list has got, what was listed, and what the reading cost.
+ *   ?action=remove&city=Bengaluru&slug=...&why=not+a+gym
+ *     takes down a listing the import made by mistake, if nobody has checked it since.
  *
  * Every gym it lists is "unverified" and flagged as limited to what is public,
  * exactly like one published from the form with only a Maps link.
@@ -26,6 +28,8 @@ import {
   findGymSlugByPlaceId,
   finishCandidate,
   getDb,
+  prunePending,
+  removeImported,
   submitMemberInventory,
   type BootstrapCandidate,
   type InventoryItemInput,
@@ -82,8 +86,14 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
 
     const name = tidyPlaceName(branch.name);
     const area = branch.areas[0] ?? '';
-    // Two branches of a chain can carry the same name; the second is told apart by its area, then its postcode.
-    const names = [name, area && !name.toLowerCase().includes(area.toLowerCase()) ? `${name} ${area}` : '', branch.postalCode ? `${name} ${branch.postalCode}` : ''];
+    // Two branches of a chain can carry the same name; the later ones are told apart by area, then street, then postcode.
+    const street = branch.streets[0] ?? '';
+    const names = [
+      name,
+      area && !name.toLowerCase().includes(area.toLowerCase()) ? `${name} ${area}` : '',
+      street ? `${name} ${street}` : '',
+      branch.postalCode ? `${name} ${branch.postalCode}` : '',
+    ];
     for (const attempt of names.filter(Boolean)) {
       const result = await submitMemberInventory(db, {
         mode: 'create',
@@ -138,6 +148,11 @@ export async function GET(request: Request) {
     const found = await discoverGyms({ city, areas }, process.env.GOOGLE_MAPS_API_KEY ?? '', fetch, process.env.PLACES_API_BASE);
     // A place nobody has photographed has nothing to read.
     const worth = found.gyms.filter((gym) => gym.photoNames.length > 0);
+    // After the search has been made stricter: waiting gyms it no longer returns come off the list.
+    const pruned =
+      url.searchParams.get('prune') === '1' && found.failed === 0
+        ? await prunePending(db, city, worth.map((gym) => gym.placeId))
+        : 0;
     const added = await enqueueCandidates(
       db,
       city,
@@ -150,6 +165,7 @@ export async function GET(request: Request) {
       found: found.gyms.length,
       withPhotos: worth.length,
       added,
+      pruned,
       top: worth.slice(0, 10).map((gym) => ({ name: gym.name, reviews: gym.ratingCount ?? 0, area: gym.areas[0] ?? null })),
       progress: (await bootstrapProgress(db, city)).counts,
     });
@@ -179,6 +195,12 @@ export async function GET(request: Request) {
       bootstrapSpendSince(db, progress.startedAt ?? new Date()),
     ]);
     return answer(200, { city, progress: progress.counts, modelSpend: spend, results });
+  }
+
+  if (action === 'remove') {
+    const slug = tidy(url.searchParams.get('slug'), 120);
+    const removed = await removeImported(db, slug, tidy(url.searchParams.get('why'), 100) || 'not a gym');
+    return answer(removed ? 200 : 404, { slug, removed });
   }
 
   return answer(400, { error: 'Unknown action.' });

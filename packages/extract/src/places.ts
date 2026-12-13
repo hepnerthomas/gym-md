@@ -160,17 +160,29 @@ export async function placeSummary(
   return found;
 }
 
-const SLOGAN = /^(the\s+)?(best|top|no\.?\s*1|#\s*1|number\s+one|premium|leading|luxury|affordable|cheapest|24\s*[/x]?\s*7|open\s+24|unisex|ladies|gym\s+(in|near)|fitness\s+(cent(er|re)|club|studio)\s+(in|near))\b/i;
+const SLOGAN = /^(the\s+)?(best|top|good|nearby|no\.?\s*1|#\s*1|number\s+one|premium|leading|luxury|largest|biggest|affordable|cheapest|available\s+on|24\s*[/x]?\s*7|open\s+24|unisex|ladies|gym\s+(in|near)|fitness\s+(cent(er|re)|club|studio)\s+(in|near))\b/i;
+/** Words that only turn up in a boast, wherever they sit in it ("Europe's best fitness studio"). */
+const BOAST = /\b(best|largest|biggest|no\.?\s*1)\b/i;
 
 /**
  * A listing's name as people would say it. Businesses pad their Google names
  * for search ("Cult Gym Koramangala | Best Gym in Koramangala, Bengaluru");
- * everything from a "|" on is dropped, and so is a trailing "- Best ..." part.
+ * everything from a "|" on is dropped, and so are a trailing "- Best ...",
+ * ", Best gym in ..." and a run-on "... BEST GYM IN ...".
  */
 export function tidyPlaceName(name: string): string {
   let tidy = (name.split('|')[0] ?? '').replace(/\s+/g, ' ').trim();
-  const dash = /\s[-–—]\s/.exec(tidy);
-  if (dash && SLOGAN.test(tidy.slice(dash.index + dash[0].length))) tidy = tidy.slice(0, dash.index).trim();
+  // A dash with a space on at least one side separates; one inside a word ("Fitness Empire-Aecs") does not.
+  const dash = /\s+[-–—]\s*|\s*[-–—]\s+/.exec(tidy);
+  if (dash) {
+    const rest = tidy.slice(dash.index + dash[0].length);
+    if (SLOGAN.test(rest) || BOAST.test(rest)) tidy = tidy.slice(0, dash.index).trim();
+  }
+  const parts = tidy.split(/,\s+/);
+  const boast = parts.findIndex((part, index) => index > 0 && SLOGAN.test(part));
+  if (boast > 0) tidy = parts.slice(0, boast).join(', ');
+  const runOn = /\s+(the\s+)?best\s+(premium\s+)?gym\b/i.exec(tidy);
+  if (runOn && runOn.index >= 4) tidy = tidy.slice(0, runOn.index).trim();
   return (tidy || name.replace(/\s+/g, ' ').trim()).slice(0, 80);
 }
 
@@ -205,6 +217,8 @@ export interface Branch {
   mapsUri?: string | null;
   /** How many people have reviewed it on Google Maps: the nearest thing to a measure of how well known it is. */
   ratingCount?: number | null;
+  /** What Google says the place mainly is ("gym", "yoga_studio", "sporting_goods_store"). */
+  kind?: string | null;
 }
 
 interface AddressComponent {
@@ -225,6 +239,7 @@ interface BranchJson {
   location?: { latitude?: number; longitude?: number };
   userRatingCount?: number;
   businessStatus?: string;
+  primaryType?: string;
 }
 
 /** Everything `toBranch` reads, as a field mask for a search. */
@@ -240,6 +255,7 @@ const BRANCH_FIELDS = [
   'location',
   'userRatingCount',
   'businessStatus',
+  'primaryType',
 ]
   .map((field) => `places.${field}`)
   .join(',');
@@ -273,6 +289,7 @@ function toBranch(place: BranchJson & { id: string }, exact: boolean | null): Br
     lng: typeof longitude === 'number' ? longitude : null,
     mapsUri: place.googleMapsUri?.startsWith('https://') ? place.googleMapsUri : null,
     ratingCount: typeof place.userRatingCount === 'number' ? place.userRatingCount : null,
+    kind: place.primaryType ?? null,
   };
 }
 
@@ -305,6 +322,9 @@ export async function placeBranch(
   const { place, exact } = pickPlace(data.places, query.cid);
   return place?.id ? toBranch({ ...place, id: place.id }, exact) : null;
 }
+
+/** What Google calls a place that is mainly a gym. "health" is its catch-all for small training studios. */
+const GYM_KINDS = new Set(['gym', 'fitness_center', 'health']);
 
 /**
  * The gyms a city is known for, most reviewed first: one search for the city
@@ -350,6 +370,8 @@ export async function discoverGyms(
       for (const place of places) {
         // A place Google marks as closed, for now or for good, is not worth listing.
         if (place.businessStatus && place.businessStatus !== 'OPERATIONAL') continue;
+        // The search also turns up equipment shops and members' clubs; only places that are mainly gyms are kept.
+        if (place.primaryType && !GYM_KINDS.has(place.primaryType)) continue;
         if (place.id && !found.has(place.id)) found.set(place.id, toBranch({ ...place, id: place.id }, null));
       }
     }

@@ -4,7 +4,7 @@
  * work through a city without stepping on each other, and a run that stops
  * halfway can be picked up again.
  */
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { Db } from './client.ts';
 import { bootstrapQueue, gyms, type BootstrapStatus } from './schema.ts';
 
@@ -116,4 +116,46 @@ export function bootstrapResults(db: Db, city: string) {
     .from(bootstrapQueue)
     .where(and(eq(bootstrapQueue.city, city), sql`${bootstrapQueue.status} not in ('pending', 'working')`))
     .orderBy(asc(bootstrapQueue.rank));
+}
+
+/**
+ * Takes waiting gyms off a city's list unless a fresh search still returns
+ * them, for when the search has been made stricter. Gyms already read are
+ * left alone. Returns how many were taken off.
+ */
+export async function prunePending(db: Db, city: string, keep: string[]): Promise<number> {
+  const stale = and(
+    eq(bootstrapQueue.city, city),
+    eq(bootstrapQueue.status, 'pending'),
+    keep.length > 0 ? notInArray(bootstrapQueue.placeId, keep) : undefined,
+  );
+  const gone = await db.delete(bootstrapQueue).where(stale).returning({ placeId: bootstrapQueue.placeId });
+  return gone.length;
+}
+
+/**
+ * Takes down a listing the import made by mistake (a shop, say, that the
+ * search took for a gym). Only a gym the import itself listed, and that
+ * nobody has checked since, can be removed this way; its row stays on the
+ * list as failed, so the place is not picked up again.
+ */
+export async function removeImported(db: Db, slug: string, note: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ placeId: bootstrapQueue.placeId })
+      .from(bootstrapQueue)
+      .where(and(eq(bootstrapQueue.slug, slug), eq(bootstrapQueue.status, 'published')))
+      .limit(1);
+    if (!row) return false;
+    const gone = await tx
+      .delete(gyms)
+      .where(and(eq(gyms.slug, slug), eq(gyms.verification, 'unverified')))
+      .returning({ id: gyms.id });
+    if (gone.length === 0) return false;
+    await tx
+      .update(bootstrapQueue)
+      .set({ status: 'failed', slug: null, note: `removed: ${note}`.slice(0, 300), updatedAt: new Date() })
+      .where(eq(bootstrapQueue.placeId, row.placeId));
+    return true;
+  });
 }

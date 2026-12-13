@@ -483,6 +483,7 @@ test('placeBranch returns what identifies the branch, including its own page on 
     lng: 77.62,
     mapsUri: 'https://maps.google.com/?cid=9',
     ratingCount: 321,
+    kind: null,
   });
   const headers = requests[0]?.init?.headers as Record<string, string>;
   assert.ok(headers['X-Goog-FieldMask']?.includes('places.websiteUri'));
@@ -530,6 +531,16 @@ test('tidyPlaceName drops the search padding businesses add to their Google name
   assert.equal(tidyPlaceName("Gold's Gym - Indiranagar"), "Gold's Gym - Indiranagar", 'a branch name after a dash is kept');
   assert.equal(tidyPlaceName('  PureGym   London Waterloo '), 'PureGym London Waterloo');
   assert.equal(tidyPlaceName('| Best Gym'), '| Best Gym', 'never tidied down to nothing');
+  // Names as real Bengaluru gyms write them.
+  assert.equal(tidyPlaceName('HAWK FITNESS BEST GYM IN ELECTRONIC CITY'), 'HAWK FITNESS');
+  assert.equal(tidyPlaceName('Zest Fitness Studio - Available on cult pass | Best Gym and Group Class'), 'Zest Fitness Studio');
+  assert.equal(tidyPlaceName('ICONIC FITNESS Koramangala 4th Block- Largest fitness chain in Bangalore | Best Rated'), 'ICONIC FITNESS Koramangala 4th Block');
+  assert.equal(tidyPlaceName("Fitness Factory Sarjapur - Europe's best fitness studio"), 'Fitness Factory Sarjapur');
+  assert.equal(tidyPlaceName('Dumbbells Gym -Electronic City Best Gym'), 'Dumbbells Gym');
+  assert.equal(tidyPlaceName('FitGainer GYM & Fitness Centre, Best GYM in RT Nagar, Good GYM in RT nagar'), 'FitGainer GYM & Fitness Centre');
+  assert.equal(tidyPlaceName('Fitness Empire-Aecs Layout (Brookfield)'), 'Fitness Empire-Aecs Layout (Brookfield)', 'a dash inside a word does not separate');
+  assert.equal(tidyPlaceName('Cult Gym Frazer Town, Mosque Road | Best Gym in Frazer Town'), 'Cult Gym Frazer Town, Mosque Road', 'a comma before a street is kept');
+  assert.equal(tidyPlaceName('GymX, Fitness Redefined - Marathahalli'), 'GymX, Fitness Redefined - Marathahalli');
 });
 
 test('pageImages keeps pictures that could be the gym floor and drops logos, icons, portraits, stock and thumbnails', () => {
@@ -628,7 +639,19 @@ test('discoverGyms searches the city and each area, removes repeats and puts the
     bodies.push(body);
     const query = String(body.textQuery);
     if (query.includes('Whitefield')) return new Response('quota', { status: 429 });
-    if (query.includes('Koramangala')) return Response.json({ places: [place('B', 900), place('C', 40), {}] });
+    if (query.includes('Koramangala')) {
+      return Response.json({
+        places: [
+          place('B', 900),
+          { ...place('C', 40), primaryType: 'fitness_center' },
+          {},
+          // Not gyms, or not open: an equipment shop, a members' club, a gym that has shut.
+          { ...place('SHOP', 5000), primaryType: 'wholesaler' },
+          { ...place('CLUB', 4000), primaryType: 'association_or_organization' },
+          { ...place('SHUT', 3000), primaryType: 'gym', businessStatus: 'CLOSED_PERMANENTLY' },
+        ],
+      });
+    }
     return Response.json({ places: [place('A', 120), place('B', 900)] });
   }) as typeof fetch;
 
@@ -639,6 +662,7 @@ test('discoverGyms searches the city and each area, removes repeats and puts the
     bodies.map((body) => body.textQuery),
     ['gyms in Bengaluru', 'gyms in Koramangala, Bengaluru', 'gyms in Whitefield, Bengaluru'],
   );
-  assert.ok(bodies.every((body) => body.includedType === 'gym' && body.pageSize === 20));
+  assert.ok(bodies.every((body) => body.includedType === 'gym' && body.strictTypeFiltering === true && body.pageSize === 20));
+  assert.equal(result.gyms[2]?.kind, 'fitness_center');
   assert.deepEqual(result.gyms[0]?.photoNames, ['places/B/photos/A']);
 });

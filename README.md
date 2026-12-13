@@ -357,9 +357,10 @@ must carry `token=<that value>`; without it the address answers 404.
 
 | Request | What it does |
 | --- | --- |
-| `?action=discover&city=Bengaluru&areas=Koramangala,Indiranagar&limit=120` | Searches Google Maps for gyms in the city and in each area (20 results a search), drops closed places and ones with no photos, and puts the most reviewed ones not yet listed on the city's work list. |
+| `?action=discover&city=Bengaluru&areas=Koramangala,Indiranagar&limit=120` | Searches Google Maps for gyms in the city and in each area (20 results a search), drops closed places, places that are not mainly gyms (equipment shops, members' clubs) and ones with no photos, and puts the most reviewed ones not yet listed on the city's work list. Add `prune=1` to also take waiting gyms off the list that the search no longer returns. |
 | `?action=run&city=Bengaluru&n=8&target=100` | Takes the next gyms off the list and reads each one's Maps photos and website, exactly as "Publish gym" does. It answers at once and keeps working, four gyms side by side. It stops taking gyms once `target` are listed. |
 | `?action=status&city=Bengaluru` | Counts by state, what was listed or skipped and why, and what the model reads cost. |
+| `?action=remove&city=Bengaluru&slug=...` | Takes down a listing the import made by mistake. Only works on a gym the import listed and nobody has checked since. |
 
 A gym is listed only when at least three items were found; otherwise it is marked `too_little` and
 left out. Every gym listed this way is `unverified`, carries the Limited listing flag and has

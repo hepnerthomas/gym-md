@@ -6,7 +6,15 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { eq, inArray } from 'drizzle-orm';
-import { bootstrapProgress, bootstrapResults, claimCandidates, enqueueCandidates, finishCandidate } from './bootstrap.ts';
+import {
+  bootstrapProgress,
+  bootstrapResults,
+  claimCandidates,
+  enqueueCandidates,
+  finishCandidate,
+  prunePending,
+  removeImported,
+} from './bootstrap.ts';
 import { createDb, type Db } from './client.ts';
 import { bootstrapSpendSince, countExtractionRunsSince, recordExtractionRun } from './runs.ts';
 import { bootstrapQueue, extractionRuns, gyms } from './schema.ts';
@@ -83,6 +91,35 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
     );
     const [done] = await db.select().from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(1)));
     assert.deepEqual(done?.payload, {}, 'the search result is dropped once the gym is done');
+  });
+
+  test('a stricter search takes waiting gyms off the list, and never ones already read', async () => {
+    assert.equal(await enqueueCandidates(db, city, [candidate(5), candidate(6), candidate(7)]), 3);
+    // The new search still returns 6, and 1 (already listed); 5 and 7 are no longer wanted.
+    assert.equal(await prunePending(db, city, [place(6), place(1)]), 2);
+    const left = await db.select({ placeId: bootstrapQueue.placeId, status: bootstrapQueue.status }).from(bootstrapQueue).where(eq(bootstrapQueue.city, city));
+    assert.deepEqual(left.map((row) => row.placeId).sort(), [1, 2, 3, 4, 6].map(place).sort());
+  });
+
+  test('a mistaken listing can be taken down, but only one the import made and nobody has checked', async () => {
+    const items = ['sled', 'treadmill', 'dumbbells'].map((equipmentId) => ({ equipmentId, count: 1, attributes: {} }));
+    const shop = await submitMemberInventory(db, { mode: 'create', unreviewed: 'maps_bootstrap', name: 'Equipment Shop', city, mapsUrl: 'https://maps.google.com/?cid=6', placeId: place(6), items });
+    assert.equal(shop.ok, true);
+    const shopSlug = shop.ok ? shop.slug : '';
+    await claimCandidates(db, city, 5);
+    await finishCandidate(db, place(6), { status: 'published', slug: shopSlug, items: 3 });
+
+    const member = await db.select({ slug: gyms.slug }).from(gyms).where(eq(gyms.placeId, place(9)));
+    assert.equal(await removeImported(db, member[0]!.slug, 'not a gym'), false, 'a gym a member added was removable');
+    assert.equal(await removeImported(db, 'no-such-gym', 'not a gym'), false);
+
+    assert.equal(await removeImported(db, shopSlug, 'not a gym'), true);
+    assert.deepEqual(await db.select().from(gyms).where(eq(gyms.slug, shopSlug)), []);
+    const [row] = await db.select().from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(6)));
+    assert.deepEqual([row?.status, row?.slug, row?.note], ['failed', null, 'removed: not a gym']);
+    // It stays on the list, so the next search does not queue it again.
+    assert.equal(await enqueueCandidates(db, city, [candidate(6)]), 0);
+    assert.equal(await removeImported(db, shopSlug, 'not a gym'), false, 'removed twice');
   });
 
   test("an import's model runs are counted apart from the form's daily allowance", async () => {
