@@ -323,6 +323,25 @@ export async function placeBranch(
   return place?.id ? toBranch({ ...place, id: place.id }, exact) : null;
 }
 
+/** One place by Google's id, for a gym already known that needs looking up again. Null when Google no longer has it. */
+export async function branchById(
+  placeId: string,
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  /** Override for tests that run a stand-in Places server. */
+  baseUrl: string = PLACES,
+): Promise<Branch | null> {
+  const api = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  const details = await fetchImpl(`${api}/places/${encodeURIComponent(placeId)}?languageCode=en`, {
+    headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': BRANCH_FIELDS.replaceAll('places.', '') },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (details.status === 404) return null;
+  if (!details.ok) throw new PlacesError(details.status, `Place lookup failed with HTTP ${details.status}`);
+  const place = (await details.json()) as BranchJson;
+  return toBranch({ ...place, id: place.id ?? placeId }, true);
+}
+
 /** What Google calls a place that is mainly a gym. "health" is its catch-all for small training studios. */
 const GYM_KINDS = new Set(['gym', 'fitness_center', 'health']);
 

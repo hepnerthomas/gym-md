@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { eq, inArray } from 'drizzle-orm';
 import {
+  candidatesToRetry,
+  releaseCandidate,
   bootstrapProgress,
   bootstrapResults,
   claimCandidates,
@@ -93,7 +95,9 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
       ],
     );
     const [done] = await db.select().from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(1)));
-    assert.deepEqual(done?.payload, {}, 'the search result is dropped once the gym is done');
+    assert.deepEqual(done?.payload, {}, 'the search result is dropped once the gym is listed');
+    const [skipped] = await db.select().from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(2)));
+    assert.equal((skipped?.payload as { name?: string }).name, 'Gym 2', 'a gym that was not listed keeps its search result');
   });
 
   test('a stricter search takes waiting gyms off the list, and never ones already read', async () => {
@@ -169,6 +173,21 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
     assert.equal(row?.status, 'working');
     assert.equal(await claimNamed(db, city, candidate(30)), false, 'taken twice');
     assert.equal(await claimNamed(db, city, candidate(9)), false, 'a gym already listed was taken');
+  });
+
+  test('a gym that could not be read goes back on the list, and ones given up on for that reason can be found again', async () => {
+    await enqueueCandidates(db, city, [candidate(40), candidate(41), candidate(42), candidate(43)]);
+    await claimCandidates(db, city, 10);
+    await releaseCandidate(db, place(40), { name: 'Gym 40', photoNames: ['p'], tries: 1 }, 'could not be read (try 1): photos 0/10, website failed');
+    const [released] = await db.select().from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(40)));
+    assert.deepEqual([released?.status, (released?.payload as { tries?: number }).tries], ['pending', 1]);
+
+    // What the first version left behind when the model ran out of credit, and a clash on a gym's address.
+    await finishCandidate(db, place(41), { status: 'too_little', items: 0, note: 'photos 0/10, website failed' });
+    await finishCandidate(db, place(42), { status: 'failed', note: 'Failed query: insert into "gyms" ...' });
+    // A gym that really has little to show is left alone.
+    await finishCandidate(db, place(43), { status: 'too_little', items: 2, note: 'photos 10/10, website read' });
+    assert.deepEqual(await candidatesToRetry(db, city), [place(41), place(42)]);
   });
 
   test("an import's model runs are counted apart from the form's daily allowance", async () => {

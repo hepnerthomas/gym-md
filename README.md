@@ -361,6 +361,7 @@ must carry `token=<that value>`; without it the address answers 404.
 | `?action=run&city=Bengaluru&n=8&target=100` | Takes the next gyms off the list and reads each one's Maps photos and website, exactly as "Publish gym" does. It answers at once and keeps working, four gyms side by side. It stops taking gyms once `target` are listed. Add `chain=1` and it carries on by itself until then, so one request does a whole city. |
 | `?action=add&city=Bengaluru&names=Aurum Fitness Koramangala\|Another Gym` | Lists gyms asked for by name, however few reviews they have. Each name is looked up on Google Maps with the city added; the answer says which place was matched. |
 | `?action=status&city=Bengaluru` | Counts by state, what was listed or skipped and why, and what the model reads cost. |
+| `?action=requeue&city=Bengaluru` | Looks up again, and puts back on the list, gyms an earlier run gave up on because not one photo could be read (the model was out of credit, say). |
 | `?action=gather&city=Bengaluru` | Puts gyms an earlier run filed under a village's name (Google's locality for some outskirts) back under the city. New imports already use the city that was searched. |
 | `?action=rename&city=Bengaluru&slug=...&name=...&area=...` | Corrects the name, and optionally the area, of a gym the import listed. |
 | `?action=remove&city=Bengaluru&slug=...` | Takes down a listing the import made by mistake. Only works on a gym the import listed and nobody has checked since. |
@@ -369,6 +370,10 @@ A gym is listed only when at least three items were found; otherwise it is marke
 left out. Every gym listed this way is `unverified`, carries the Limited listing flag and has
 `coverage: public_only` in its file. "Most reviewed" stands in for "top": Google publishes no
 ranking. A row left half-read by a request that died is picked up again after ten minutes.
+
+If not one of a gym's photos can be read, that is the model or Google not answering, not a gym with
+little to show: the gym goes back on the list (three tries at most), and after three such gyms in a
+row the run stops and leaves the rest of the city waiting, rather than working through it for nothing.
 
 Model reads made by the import are recorded with `origin = 'bootstrap'` and do not use up
 `PHOTO_READS_PER_DAY`. The import reads website text with `PUBLIC_PHOTO_MODEL` rather than the main

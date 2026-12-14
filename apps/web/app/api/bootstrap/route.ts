@@ -14,6 +14,8 @@
  *     lists gyms asked for by name, however few reviews they have.
  *   ?action=status&city=Bengaluru
  *     how far the list has got, what was listed, and what the reading cost.
+ *   ?action=requeue&city=Bengaluru
+ *     puts gyms back on the list that an earlier run could not read at all.
  *   ?action=gather&city=Bengaluru
  *     puts gyms an earlier version filed under a village's name back under the city.
  *   ?action=rename&city=Bengaluru&slug=...&name=...&area=...
@@ -30,6 +32,7 @@ import {
   bootstrapProgress,
   bootstrapResults,
   bootstrapSpendSince,
+  candidatesToRetry,
   claimCandidates,
   claimNamed,
   enqueueCandidates,
@@ -39,13 +42,14 @@ import {
   getDb,
   gymSlug,
   prunePending,
+  releaseCandidate,
   removeImported,
   renameImported,
   submitMemberInventory,
   type BootstrapCandidate,
   type InventoryItemInput,
 } from '@gymmd/db';
-import { discoverGyms, placeBranch, tidyPlaceName, type Branch } from '@gymmd/extract';
+import { branchById, discoverGyms, placeBranch, tidyPlaceName, type Branch } from '@gymmd/extract';
 import { photoReading } from '@/lib/photo-reading';
 import { ENOUGH_TO_PUBLISH, TICK_CONFIDENCE, readGym } from '@/lib/public-read';
 
@@ -89,9 +93,25 @@ function usableArea(value: string, city: string): boolean {
   return !/^(post|road|street|layout|india|phuong|ward|district|moo-\d+|thanh-pho-.*|khu-(do-thi|chung-cu)-.*)$/.test(plain);
 }
 
-/** Reads one gym and lists it if enough was found. Never throws: the row always ends in a state. */
-async function importGym(db: Db, city: string, candidate: BootstrapCandidate): Promise<void> {
-  const done = (outcome: Parameters<typeof finishCandidate>[2]) => finishCandidate(db, candidate.placeId, outcome);
+/** How many times a gym is tried before the import gives up on reading it. */
+const TRIES = 3;
+
+/** The database refused a row because another request had just taken the same address. */
+const clashed = (error: unknown): boolean =>
+  (error as { cause?: { code?: string } } | null)?.cause?.code === '23505' ||
+  (error instanceof Error && /insert into "gyms"/.test(error.message));
+
+/**
+ * Reads one gym and lists it if enough was found. Never throws: the row always
+ * ends in a state. Returns false when the gym could not be read at all, which
+ * is the model or Google not answering rather than anything about the gym; it
+ * goes back on the list for another try.
+ */
+async function importGym(db: Db, city: string, candidate: BootstrapCandidate): Promise<boolean> {
+  const done = async (outcome: Parameters<typeof finishCandidate>[2]) => {
+    await finishCandidate(db, candidate.placeId, outcome);
+    return true;
+  };
   try {
     const branch = asBranch(candidate);
     if (!branch) return await done({ status: 'failed', note: 'the saved search result is incomplete' });
@@ -104,7 +124,15 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
       .map(({ equipmentId, count, attributes, confidence, countUnknown }) => ({ equipmentId, count, attributes, confidence, countUnknown }));
     const sources = `photos ${reading.photos.read}/${reading.photos.read + reading.photos.failed}, website ${reading.website.result}`;
     if (items.length < ENOUGH_TO_PUBLISH) {
-      return await done({ status: 'too_little', items: items.length, note: sources });
+      // Not one of the gym's photos was read: that is a failure to read, not a gym with little to show.
+      const unread = reading.photos.read === 0 && branch.photoNames.length > 0;
+      const tries = Number(candidate.payload.tries ?? 0) + 1;
+      if (unread && tries < TRIES) {
+        await releaseCandidate(db, candidate.placeId, { ...candidate.payload, tries }, `could not be read (try ${tries}): ${sources}`);
+        return false;
+      }
+      await finishCandidate(db, candidate.placeId, { status: unread ? 'failed' : 'too_little', items: items.length, note: unread ? `could not be read: ${sources}` : sources });
+      return !unread;
     }
 
     const name = tidyPlaceName(branch.name);
@@ -118,21 +146,29 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
       area && !name.toLowerCase().includes(area.toLowerCase()) ? `${name} ${area}` : '',
       street ? `${name} ${street}` : '',
       branch.postalCode ? `${name} ${branch.postalCode}` : '',
+      area && street ? `${name} ${area} ${street}` : '',
     ];
     for (const attempt of names.filter(Boolean)) {
-      const result = await submitMemberInventory(db, {
-        mode: 'create',
-        unreviewed: 'maps_bootstrap',
-        name: attempt,
-        // The city that was searched, not Google's locality: it files some outlying neighbourhoods under a village's name.
-        city,
-        address: area,
-        mapsUrl: branch.mapsUri ?? `https://www.google.com/maps/place/?q=place_id:${branch.placeId}`,
-        placeId: branch.placeId,
-        lat: branch.lat ?? null,
-        lng: branch.lng ?? null,
-        items,
-      });
+      let result;
+      try {
+        result = await submitMemberInventory(db, {
+          mode: 'create',
+          unreviewed: 'maps_bootstrap',
+          name: attempt,
+          // The city that was searched, not Google's locality: it files some outlying neighbourhoods under a village's name.
+          city,
+          address: area,
+          mapsUrl: branch.mapsUri ?? `https://www.google.com/maps/place/?q=place_id:${branch.placeId}`,
+          placeId: branch.placeId,
+          lat: branch.lat ?? null,
+          lng: branch.lng ?? null,
+          items,
+        });
+      } catch (error) {
+        // Two same-named branches read side by side can both find the address free; the slower one takes the next name.
+        if (clashed(error)) continue;
+        throw error;
+      }
       if (result.ok) return await done({ status: 'published', slug: result.slug, items: items.length, note: sources });
       if (result.code === 'invalid') return await done({ status: 'failed', items: items.length, note: result.problems.join(' ') });
       if (result.code !== 'exists') break;
@@ -140,17 +176,32 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
     return await done({ status: 'failed', items: items.length, note: 'another gym already has this name' });
   } catch (error) {
     console.error(`[bootstrap] ${candidate.placeId} failed:`, error instanceof Error ? error.message : error);
-    await done({ status: 'failed', note: error instanceof Error ? error.message : 'unknown error' }).catch(() => undefined);
+    await finishCandidate(db, candidate.placeId, { status: 'failed', note: error instanceof Error ? error.message : 'unknown error' }).catch(() => undefined);
+    return true;
   }
 }
 
-/** Works through the claimed rows, a few side by side. */
-async function importAll(db: Db, city: string, candidates: BootstrapCandidate[], together: number): Promise<void> {
+/**
+ * Works through the claimed rows, a few side by side. If three gyms in a row
+ * cannot be read at all, whatever reads them is down (out of credit, over a
+ * quota): the rest go back on the list untouched and `false` comes back, so
+ * the caller stops instead of burning through the city.
+ */
+async function importAll(db: Db, city: string, candidates: BootstrapCandidate[], together: number): Promise<boolean> {
   const waiting = [...candidates];
+  let unreadInARow = 0;
   const worker = async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) await importGym(db, city, next);
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      if (unreadInARow >= 3) {
+        await releaseCandidate(db, next.placeId, next.payload, 'put back: reading had stopped working').catch(() => undefined);
+        continue;
+      }
+      unreadInARow = (await importGym(db, city, next)) ? 0 : unreadInARow + 1;
+    }
   };
   await Promise.all(Array.from({ length: Math.min(together, candidates.length) }, worker));
+  if (unreadInARow >= 3) console.error(`[bootstrap] ${city}: stopped, gyms could not be read`);
+  return unreadInARow < 3;
 }
 
 export async function GET(request: Request) {
@@ -213,13 +264,12 @@ export async function GET(request: Request) {
     if (batch.length > 0) {
       const started = Date.now();
       after(async () => {
-        await importAll(db, city, batch, together);
-        if (!chain) return;
+        if (!(await importAll(db, city, batch, together)) || !chain) return;
         // Keep going by itself: more batches while this request has time left, then hand over to a fresh one.
         while (Date.now() - started < 170_000) {
           const next = await take();
           if (next.length === 0) return;
-          await importAll(db, city, next, together);
+          if (!(await importAll(db, city, next, together))) return;
         }
         if (hop >= 30) return;
         const onward = new URL(url);
@@ -269,6 +319,28 @@ export async function GET(request: Request) {
       bootstrapSpendSince(db, progress.startedAt ?? new Date()),
     ]);
     return answer(200, { city, progress: progress.counts, modelSpend: spend, results });
+  }
+
+  if (action === 'requeue') {
+    // Gyms an earlier run gave up on because reading was down: each is looked up again and put back on the list.
+    const ids = (await candidatesToRetry(db, city)).slice(0, whole(url.searchParams.get('limit'), 80, 1, 80));
+    let back = 0;
+    let gone = 0;
+    for (let start = 0; start < ids.length; start += 8) {
+      await Promise.all(
+        ids.slice(start, start + 8).map(async (placeId) => {
+          const branch = await branchById(placeId, process.env.GOOGLE_MAPS_API_KEY ?? '', fetch, process.env.PLACES_API_BASE).catch(() => undefined);
+          if (branch === undefined) return;
+          if (branch === null) {
+            gone++;
+            return;
+          }
+          await releaseCandidate(db, placeId, { ...branch }, 'put back for another try');
+          back++;
+        }),
+      );
+    }
+    return answer(200, { city, wanted: ids.length, back, gone, progress: (await bootstrapProgress(db, city)).counts });
   }
 
   if (action === 'gather') return answer(200, { city, moved: await gatherUnderCity(db, city) });

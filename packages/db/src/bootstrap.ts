@@ -68,7 +68,7 @@ export async function claimCandidates(db: Db, city: string, limit: number): Prom
   return rows.sort((a, b) => a.rank - b.rank).map(({ placeId, payload }) => ({ placeId, payload }));
 }
 
-/** Records how a row ended. The search payload is dropped: it has served its purpose. */
+/** Records how a row ended. Once a gym is listed its search result is dropped: it has served its purpose. */
 export async function finishCandidate(
   db: Db,
   placeId: string,
@@ -81,10 +81,42 @@ export async function finishCandidate(
       slug: outcome.slug ?? null,
       items: outcome.items ?? null,
       note: outcome.note?.slice(0, 300) ?? null,
-      payload: {},
+      // Kept for a gym that was not listed, so it can be tried again without searching for it afresh.
+      ...(outcome.status === 'published' || outcome.status === 'exists' ? { payload: {} } : {}),
       updatedAt: new Date(),
     })
     .where(eq(bootstrapQueue.placeId, placeId));
+}
+
+/**
+ * Puts a gym back on the list because it could not be read just now (the
+ * model or Google was not answering), which says nothing about the gym.
+ */
+export async function releaseCandidate(db: Db, placeId: string, payload: Record<string, unknown>, note: string): Promise<void> {
+  await db
+    .update(bootstrapQueue)
+    .set({ status: 'pending', payload, note: note.slice(0, 300), updatedAt: new Date() })
+    .where(eq(bootstrapQueue.placeId, placeId));
+}
+
+/**
+ * Gyms an earlier run gave up on for a reason that was not the gym's: no photo
+ * could be read at all, or the database refused the row. Their place ids, for
+ * looking each one up again.
+ */
+export async function candidatesToRetry(db: Db, city: string): Promise<string[]> {
+  const rows = await db
+    .select({ placeId: bootstrapQueue.placeId })
+    .from(bootstrapQueue)
+    .where(
+      and(
+        eq(bootstrapQueue.city, city),
+        inArray(bootstrapQueue.status, ['too_little', 'failed']),
+        sql`(${bootstrapQueue.note} like 'photos 0/%' or ${bootstrapQueue.note} like 'Failed query%')`,
+      ),
+    )
+    .orderBy(asc(bootstrapQueue.rank));
+  return rows.map((row) => row.placeId);
 }
 
 export interface BootstrapProgress {
