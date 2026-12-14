@@ -1,3 +1,21 @@
-/dist/
-__pycache__/
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+.env.*
+!.env.example
+
 .DS_Store
+*.log
+
+# Built by pnpm preview:build
+preview/index.html
+
+# Cloudflare build output and local secrets
+.open-next/
+.wrangler/
+.dev.vars

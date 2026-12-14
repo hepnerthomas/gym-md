@@ -12,16 +12,23 @@ permissions:
 
 jobs:
   check:
+    # Branch protection on master requires a check with exactly this name.
     name: Validate gym directory
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
+      - name: Show tool versions
+        run: node --version
+      - name: Install pnpm
+        run: npm install --global pnpm@10.28.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate the equipment taxonomy
+        run: pnpm taxonomy:validate
+      - name: Type-check
+        run: pnpm typecheck
+      # Tests that need a database skip themselves when DATABASE_URL is not set.
       - name: Run tests
-        run: python3 -m unittest discover -s tests
-      - name: Build site from gym files
-        run: python3 scripts/build.py --repo-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        run: pnpm test

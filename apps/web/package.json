@@ -1,0 +1,29 @@
+{
+  "name": "@gymmd/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+  },
+  "dependencies": {
+    "@gymmd/db": "workspace:*",
+    "@gymmd/extract": "workspace:*",
+    "@gymmd/taxonomy": "workspace:*",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "wrangler": "^4.173.1"
+  }
+}
