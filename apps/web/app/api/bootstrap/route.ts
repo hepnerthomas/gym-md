@@ -77,6 +77,18 @@ function asBranch(candidate: BootstrapCandidate): Branch | null {
   return { ...(saved as Branch), placeId: candidate.placeId, exact: null };
 }
 
+/**
+ * Whether Google's neighbourhood field names a place people would recognise.
+ * It sometimes holds a stray word ("post", "Street", "Phường", which is just
+ * "ward"), the city itself in the local language, a village number ("Moo 5"),
+ * or a name in a script the site's addresses cannot carry.
+ */
+function usableArea(value: string, city: string): boolean {
+  const plain = gymSlug('', value);
+  if (plain.length < 4 || plain === gymSlug('', city)) return false;
+  return !/^(post|road|street|layout|india|phuong|ward|district|moo-\d+|thanh-pho-.*|khu-(do-thi|chung-cu)-.*)$/.test(plain);
+}
+
 /** Reads one gym and lists it if enough was found. Never throws: the row always ends in a state. */
 async function importGym(db: Db, city: string, candidate: BootstrapCandidate): Promise<void> {
   const done = (outcome: Parameters<typeof finishCandidate>[2]) => finishCandidate(db, candidate.placeId, outcome);
@@ -98,8 +110,7 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
     const name = tidyPlaceName(branch.name);
     // A gym's address on the site is built from its name, so a name with no Latin letters cannot be listed yet.
     if (gymSlug('', name).length < 3) return await done({ status: 'failed', note: 'the name has no Latin letters' });
-    // Google's neighbourhood field sometimes holds a stray word ("post") instead of a place.
-    const area = branch.areas.find((value) => value.length > 3 && !/^(post|road|layout|india)$/i.test(value)) ?? '';
+    const area = branch.areas.find((value) => usableArea(value, city)) ?? '';
     // Two branches of a chain can carry the same name; the later ones are told apart by area, then street, then postcode.
     const street = branch.streets[0] ?? '';
     const names = [
