@@ -219,3 +219,18 @@ export async function renameImported(db: Db, slug: string, name: string, address
   });
   return next;
 }
+
+/**
+ * Puts one named gym on a city's list and takes it straight away, for a gym
+ * somebody asked for by name. False if the place is already listed or already
+ * on the list.
+ */
+export async function claimNamed(db: Db, city: string, candidate: BootstrapCandidate): Promise<boolean> {
+  if ((await enqueueCandidates(db, city, [candidate])) === 0) return false;
+  const taken = await db
+    .update(bootstrapQueue)
+    .set({ status: 'working', updatedAt: new Date() })
+    .where(and(eq(bootstrapQueue.placeId, candidate.placeId), eq(bootstrapQueue.status, 'pending')))
+    .returning({ placeId: bootstrapQueue.placeId });
+  return taken.length === 1;
+}

@@ -10,6 +10,7 @@ import {
   bootstrapProgress,
   bootstrapResults,
   claimCandidates,
+  claimNamed,
   enqueueCandidates,
   finishCandidate,
   gatherUnderCity,
@@ -160,6 +161,14 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
     assert.equal(await renameImported(db, renamed!, 'Chain Gym'), null, 'took a name already in use');
     assert.equal(await renameImported(db, 'no-such-gym', 'Anything'), null);
     await db.delete(gyms).where(eq(gyms.city, village));
+  });
+
+  test('a gym asked for by name is taken at once, and only once', async () => {
+    assert.equal(await claimNamed(db, city, candidate(30)), true);
+    const [row] = await db.select({ status: bootstrapQueue.status }).from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(30)));
+    assert.equal(row?.status, 'working');
+    assert.equal(await claimNamed(db, city, candidate(30)), false, 'taken twice');
+    assert.equal(await claimNamed(db, city, candidate(9)), false, 'a gym already listed was taken');
   });
 
   test("an import's model runs are counted apart from the form's daily allowance", async () => {

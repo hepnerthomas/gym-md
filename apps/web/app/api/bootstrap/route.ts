@@ -9,6 +9,8 @@
  *   ?action=run&city=Bengaluru&n=8&target=100
  *     takes the next few gyms off the list and reads them. It answers at once
  *     and carries on working, so a slow gym cannot time the request out.
+ *   ?action=add&city=Bengaluru&names=Aurum+Fitness+Koramangala|Another+Gym
+ *     lists gyms asked for by name, however few reviews they have.
  *   ?action=status&city=Bengaluru
  *     how far the list has got, what was listed, and what the reading cost.
  *   ?action=gather&city=Bengaluru
@@ -28,6 +30,7 @@ import {
   bootstrapResults,
   bootstrapSpendSince,
   claimCandidates,
+  claimNamed,
   enqueueCandidates,
   findGymSlugByPlaceId,
   gatherUnderCity,
@@ -40,7 +43,7 @@ import {
   type BootstrapCandidate,
   type InventoryItemInput,
 } from '@gymmd/db';
-import { discoverGyms, tidyPlaceName, type Branch } from '@gymmd/extract';
+import { discoverGyms, placeBranch, tidyPlaceName, type Branch } from '@gymmd/extract';
 import { photoReading } from '@/lib/photo-reading';
 import { ENOUGH_TO_PUBLISH, TICK_CONFIDENCE, readGym } from '@/lib/public-read';
 
@@ -194,6 +197,30 @@ export async function GET(request: Request) {
       gyms: batch.map((candidate) => (candidate.payload as { name?: string }).name ?? candidate.placeId),
       progress: (await bootstrapProgress(db, city)).counts,
     });
+  }
+
+  if (action === 'add') {
+    // Gyms asked for by name, whatever their review count: "names=Aurum Fitness Koramangala|Another Gym".
+    const names = tidy(url.searchParams.get('names'), 800)
+      .split('|')
+      .map((name) => name.trim())
+      .filter((name) => name.length > 2)
+      .slice(0, 8);
+    const outcomes: { asked: string; found: string | null; address?: string; reviews?: number | null; state: string }[] = [];
+    const batch: BootstrapCandidate[] = [];
+    for (const asked of names) {
+      const branch = await placeBranch({ text: `${asked}, ${city}`, near: null, cid: null }, process.env.GOOGLE_MAPS_API_KEY ?? '', fetch, process.env.PLACES_API_BASE).catch(() => null);
+      if (!branch) {
+        outcomes.push({ asked, found: null, state: 'not found on Google Maps' });
+        continue;
+      }
+      const candidate = { placeId: branch.placeId, payload: { ...branch } };
+      const taken = await claimNamed(db, city, candidate);
+      if (taken) batch.push(candidate);
+      outcomes.push({ asked, found: branch.name, address: branch.address, reviews: branch.ratingCount, state: taken ? 'reading' : 'already listed or on the list' });
+    }
+    if (batch.length > 0) after(() => importAll(db, city, batch, 4));
+    return answer(200, { city, gyms: outcomes });
   }
 
   if (action === 'status') {
