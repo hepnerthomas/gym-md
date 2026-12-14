@@ -4,8 +4,9 @@
  * work through a city without stepping on each other, and a run that stops
  * halfway can be picked up again.
  */
-import { and, asc, count, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import type { Db } from './client.ts';
+import { gymSlug } from './rules.ts';
 import { bootstrapQueue, gyms, type BootstrapStatus } from './schema.ts';
 
 export interface BootstrapCandidate {
@@ -158,4 +159,35 @@ export async function removeImported(db: Db, slug: string, note: string): Promis
       .where(eq(bootstrapQueue.placeId, row.placeId));
     return true;
   });
+}
+
+/**
+ * Puts every gym the import listed for a city under that city's name. Google
+ * files some outlying neighbourhoods under a village's name, which would hide
+ * those gyms from a search of the city they were found in. A gym whose new
+ * address is taken has its area added to its name. Returns the moves made.
+ */
+export async function gatherUnderCity(db: Db, city: string): Promise<{ from: string; to: string }[]> {
+  const strays = await db
+    .select({ id: gyms.id, slug: gyms.slug, name: gyms.name, address: gyms.address, placeId: bootstrapQueue.placeId })
+    .from(bootstrapQueue)
+    .innerJoin(gyms, eq(gyms.slug, bootstrapQueue.slug))
+    .where(and(eq(bootstrapQueue.city, city), eq(bootstrapQueue.status, 'published'), ne(gyms.city, city)))
+    .orderBy(asc(bootstrapQueue.rank));
+  const moves: { from: string; to: string }[] = [];
+  for (const stray of strays) {
+    for (const name of [stray.name, stray.address ? `${stray.name} ${stray.address}` : '', `${stray.name} ${stray.slug.split('-')[0]}`]) {
+      if (!name) continue;
+      const slug = gymSlug(city, name);
+      const [taken] = await db.select({ id: gyms.id }).from(gyms).where(eq(gyms.slug, slug)).limit(1);
+      if (taken) continue;
+      await db.transaction(async (tx) => {
+        await tx.update(gyms).set({ city, name, slug }).where(eq(gyms.id, stray.id));
+        await tx.update(bootstrapQueue).set({ slug }).where(eq(bootstrapQueue.placeId, stray.placeId));
+      });
+      moves.push({ from: stray.slug, to: slug });
+      break;
+    }
+  }
+  return moves;
 }

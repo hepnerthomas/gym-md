@@ -11,6 +11,8 @@
  *     and carries on working, so a slow gym cannot time the request out.
  *   ?action=status&city=Bengaluru
  *     how far the list has got, what was listed, and what the reading cost.
+ *   ?action=gather&city=Bengaluru
+ *     puts gyms an earlier version filed under a village's name back under the city.
  *   ?action=remove&city=Bengaluru&slug=...&why=not+a+gym
  *     takes down a listing the import made by mistake, if nobody has checked it since.
  *
@@ -26,6 +28,7 @@ import {
   claimCandidates,
   enqueueCandidates,
   findGymSlugByPlaceId,
+  gatherUnderCity,
   finishCandidate,
   getDb,
   prunePending,
@@ -99,7 +102,8 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
         mode: 'create',
         unreviewed: 'maps_bootstrap',
         name: attempt,
-        city: branch.city ?? city,
+        // The city that was searched, not Google's locality: it files some outlying neighbourhoods under a village's name.
+        city,
         address: area,
         mapsUrl: branch.mapsUri ?? `https://www.google.com/maps/place/?q=place_id:${branch.placeId}`,
         placeId: branch.placeId,
@@ -196,6 +200,8 @@ export async function GET(request: Request) {
     ]);
     return answer(200, { city, progress: progress.counts, modelSpend: spend, results });
   }
+
+  if (action === 'gather') return answer(200, { city, moved: await gatherUnderCity(db, city) });
 
   if (action === 'remove') {
     const slug = tidy(url.searchParams.get('slug'), 120);

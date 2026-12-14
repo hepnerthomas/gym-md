@@ -12,6 +12,7 @@ import {
   claimCandidates,
   enqueueCandidates,
   finishCandidate,
+  gatherUnderCity,
   prunePending,
   removeImported,
 } from './bootstrap.ts';
@@ -120,6 +121,36 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
     // It stays on the list, so the next search does not queue it again.
     assert.equal(await enqueueCandidates(db, city, [candidate(6)]), 0);
     assert.equal(await removeImported(db, shopSlug, 'not a gym'), false, 'removed twice');
+  });
+
+  test('gyms filed under a village are gathered under the city, renamed by area when the address is taken', async () => {
+    const items = ['sled', 'treadmill', 'dumbbells'].map((equipmentId) => ({ equipmentId, count: 1, attributes: {} }));
+    const village = `Village ${tag}`;
+    const list = async (n: number, name: string, where: string, address: string) => {
+      // Queued first, as in a real run: a place already listed is never queued.
+      await enqueueCandidates(db, city, [candidate(n)]);
+      await claimCandidates(db, city, 5);
+      const made = await submitMemberInventory(db, { mode: 'create', unreviewed: 'maps_bootstrap', name, city: where, address, mapsUrl: `https://maps.google.com/?cid=${n}`, placeId: place(n), items });
+      assert.equal(made.ok, true);
+      await finishCandidate(db, place(n), { status: 'published', slug: made.ok ? made.slug : '', items: 3 });
+      return made.ok ? made.slug : '';
+    };
+    const inCity = await list(20, 'Chain Gym', city, 'Centre');
+    const stray = await list(21, 'Chain Gym', village, 'Outskirts');
+    const other = await list(22, 'Lone Gym', village, 'Outskirts');
+
+    const moves = await gatherUnderCity(db, city);
+    const cityPart = inCity.replace(/-chain-gym$/, '');
+    assert.deepEqual(moves, [
+      { from: stray, to: `${cityPart}-chain-gym-outskirts` },
+      { from: other, to: `${cityPart}-lone-gym` },
+    ]);
+    const moved = await db.select({ name: gyms.name, city: gyms.city }).from(gyms).where(eq(gyms.placeId, place(21)));
+    assert.deepEqual(moved, [{ name: 'Chain Gym Outskirts', city }]);
+    const [row] = await db.select({ slug: bootstrapQueue.slug }).from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(21)));
+    assert.equal(row?.slug, `${cityPart}-chain-gym-outskirts`);
+    assert.deepEqual(await gatherUnderCity(db, city), [], 'a second pass has nothing to do');
+    await db.delete(gyms).where(eq(gyms.city, village));
   });
 
   test("an import's model runs are counted apart from the form's daily allowance", async () => {
