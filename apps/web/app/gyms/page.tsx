@@ -25,6 +25,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Search 
   const db = getDb();
   const [gyms, cities] = await Promise.all([listGymSummaries(db, { q, city, has }), listCities(db)]);
   const filtered = q !== '' || city !== '' || has.length > 0;
+  const total = cities.reduce((sum, row) => sum + row.gyms, 0);
 
   // What the button copies: a sentence for an assistant, pointing at the guide written for it.
   const site = await requestOrigin();
@@ -72,7 +73,7 @@ export default async function GymsPage({ searchParams }: { searchParams: Search 
       </form>
 
       <p className="result-count" aria-live="polite">
-        {gyms.length} {gyms.length === 1 ? 'gym' : 'gyms'}
+        {!filtered && total > gyms.length ? `Showing ${gyms.length} of ${total} gyms. Choose a city to see all of its gyms.` : `${gyms.length} ${gyms.length === 1 ? 'gym' : 'gyms'}`}
         {filtered && (
           <>
             {' '}

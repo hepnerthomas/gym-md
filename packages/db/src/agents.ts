@@ -112,7 +112,17 @@ export interface IndexOptions {
   totalGyms: number;
   /** Equipment ids in the request that are not in the taxonomy. */
   unknownIds?: string[];
+  /**
+   * Set when nothing narrowed the request and the directory is too long to
+   * read in one go: the answer is then the cities, each linking to its gyms.
+   */
+  cities?: { city: string; gyms: number }[];
 }
+
+/** Above this many gyms, the index with nothing to narrow it lists cities rather than every gym. */
+export const DIRECTORY_AT = 150;
+
+const cityLink = (site: string, city: string): string => `${site}/gyms.md?city=${encodeURIComponent(city)}`;
 
 /** The index as markdown: one section per gym, with a link to its full file. */
 export function renderGymIndexMarkdown(entries: GymIndexEntry[], options: IndexOptions): string {
@@ -124,6 +134,26 @@ export function renderGymIndexMarkdown(entries: GymIndexEntry[], options: IndexO
   if (q) narrowed.push(`matching "${q}"`);
 
   const lines: string[] = ['# Gyms on GYM.md', ''];
+  if (options.cities) {
+    lines.push(
+      `${options.totalGyms} gyms are listed, in ${options.cities.length} ${options.cities.length === 1 ? 'city' : 'cities'}. ` +
+        'That is too many to read in one go, so the index is split by city.',
+      `Fetch the city the person is in. Each city's index lists every gym there with its area and everything it has. How to read it: ${site}/llms.txt`,
+      '',
+      'If the person has not said where they are, ask before choosing a city.',
+      '',
+    );
+    for (const { city: name, gyms: howMany } of options.cities) {
+      lines.push(`- [${name}](${cityLink(site, name)}): ${howMany} ${howMany === 1 ? 'gym' : 'gyms'}`);
+    }
+    lines.push(
+      '',
+      `To narrow a city further, add words from a name or area: ${site}/gyms.md?city=Bengaluru&q=koramangala`,
+      `A city that is not listed has no gyms here yet; say so rather than suggesting gyms from another city.`,
+      '',
+    );
+    return lines.join('\n');
+  }
   lines.push(
     narrowed.length > 0
       ? `${entries.length} of the ${options.totalGyms} listed gyms, ${narrowed.join(', ')}.`
@@ -164,6 +194,18 @@ export function gymIndexJson(entries: GymIndexEntry[], options: IndexOptions) {
     count: entries.length,
     filters: options.filters ?? {},
     guide: `${site}/llms.txt`,
+    // Set instead of the gyms when nothing narrowed the request and the directory is too long to send whole.
+    ...(options.cities
+      ? {
+          note: 'Too many gyms to list at once. Ask for one city with ?city=<name>.',
+          cities: options.cities.map(({ city, gyms: howMany }) => ({
+            city,
+            gyms: howMany,
+            markdown_url: cityLink(site, city),
+            json_url: `${site}/gyms.json?city=${encodeURIComponent(city)}`,
+          })),
+        }
+      : {}),
     gyms: entries.map((gym) => ({
       slug: gym.slug,
       name: gym.name,
@@ -228,8 +270,8 @@ export function renderLlmsTxt(options: { siteUrl: string; totalGyms: number; cit
     '',
     '## How to answer "find me a gym that has ..."',
     '',
-    `1. Fetch the index: ${site}/gyms.md`,
-    '   It lists every gym with its area, how complete its list is, and everything it has.',
+    `1. Fetch the index for the person's city: ${site}/gyms.md?city=<City>  (the cities are listed below, and at ${site}/gyms.md)`,
+    '   It lists every gym in that city with its area, how complete its list is, and everything it has. If you do not know their city, ask.',
     '2. Choose the gyms that fit: the area the person named, and the equipment their training needs.',
     `3. Fetch the full file of each gym you shortlist (linked from the index, at ${site}/gyms/<slug>.md) for counts, weight ranges, dates and notes.`,
     '4. Tell the person which gyms fit and why, and say plainly when a list is partial or unchecked.',
@@ -261,14 +303,14 @@ export function renderLlmsTxt(options: { siteUrl: string; totalGyms: number; cit
   if (options.cities.length > 0) {
     lines.push('## Cities', '');
     for (const { city, gyms: howMany } of options.cities.slice(0, 200)) {
-      lines.push(`- [${city}](${site}/gyms.md?city=${encodeURIComponent(city)}): ${howMany} ${howMany === 1 ? 'gym' : 'gyms'}`);
+      lines.push(`- [${city}](${cityLink(site, city)}): ${howMany} ${howMany === 1 ? 'gym' : 'gyms'}`);
     }
     lines.push('');
   }
   lines.push(
     '## Everything that can be fetched',
     '',
-    `- [Index of all gyms](${site}/gyms.md): markdown. The same as JSON: ${site}/gyms.json (takes the same filters).`,
+    `- [Index of gyms](${site}/gyms.md): markdown. With nothing to narrow it, it lists the cities; with ?city= it lists that city's gyms. The same as JSON: ${site}/gyms.json (takes the same filters).`,
     `- One gym: ${site}/gyms/<slug>.md, or ${site}/gyms/<slug>.json. The page for people is ${site}/gyms/<slug>`,
     `- [Equipment vocabulary](${site}/taxonomy.md): every item, its id and its other names. As JSON: ${site}/taxonomy.json`,
     `- [Sitemap](${site}/sitemap.xml)`,

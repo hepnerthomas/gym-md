@@ -83,7 +83,7 @@ been shown, so everything it needs is plain text with full links, reachable from
 | Address | What it is |
 | --- | --- |
 | `/llms.txt` | The guide, read first: what the site is, which addresses to fetch, and how far each kind of list can be trusted |
-| `/gyms.md`, `/gyms.json` | Every gym with its area, how its list was made, and everything it has. Takes `?city=`, `?has=<id>,<id>` and `?q=` |
+| `/gyms.md`, `/gyms.json` | Every gym with its area, how its list was made, and everything it has. Takes `?city=`, `?has=<id>,<id>` and `?q=`. Once more than 150 gyms are listed, the address with nothing to narrow it answers with the cities and a link to each city's gyms, because the whole directory is more than an assistant can read at once |
 | `/gyms/<slug>.md`, `.json` | One gym in full, with dates and notes. Ends with links back to the index and the guide |
 | `/taxonomy.md`, `/taxonomy.json` | The equipment vocabulary: ids, names, other names |
 

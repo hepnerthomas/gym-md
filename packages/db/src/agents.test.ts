@@ -85,6 +85,30 @@ test('a narrowed index says what it was narrowed by, and warns that partial list
   assert.ok(capped.includes('All 1 listed gyms of 900; narrow by city to see the rest.'));
 });
 
+test('a large directory with nothing to narrow it answers with its cities, not every gym', () => {
+  const cities = [{ city: 'Bengaluru', gyms: 102 }, { city: 'Ho Chi Minh City', gyms: 100 }, { city: 'Phuket', gyms: 1 }];
+  const markdown = renderGymIndexMarkdown([], { siteUrl: SITE, totalGyms: 203, cities });
+  assert.ok(markdown.includes('203 gyms are listed, in 3 cities.'));
+  assert.ok(markdown.includes(`- [Bengaluru](${SITE}/gyms.md?city=Bengaluru): 102 gyms`));
+  assert.ok(markdown.includes(`- [Ho Chi Minh City](${SITE}/gyms.md?city=Ho%20Chi%20Minh%20City): 100 gyms`));
+  assert.ok(markdown.includes(`- [Phuket](${SITE}/gyms.md?city=Phuket): 1 gym\n`));
+  assert.ok(markdown.includes('ask before choosing a city'));
+  assert.ok(!markdown.includes('No gyms match.') && !markdown.includes('## ['), 'no gym sections, and not an empty result');
+
+  const json = gymIndexJson([], { siteUrl: SITE, totalGyms: 203, cities });
+  assert.equal(json.gyms.length, 0);
+  assert.deepEqual((json as { cities?: unknown[] }).cities?.[1], {
+    city: 'Ho Chi Minh City',
+    gyms: 100,
+    markdown_url: `${SITE}/gyms.md?city=Ho%20Chi%20Minh%20City`,
+    json_url: `${SITE}/gyms.json?city=Ho%20Chi%20Minh%20City`,
+  });
+  assert.ok(!('cities' in gymIndexJson([], { siteUrl: SITE, totalGyms: 5 })), 'a small directory still lists its gyms');
+
+  const guide = renderLlmsTxt({ siteUrl: SITE, totalGyms: 203, cities });
+  assert.ok(guide.includes(`Fetch the index for the person's city: ${SITE}/gyms.md?city=<City>`));
+});
+
 test('the JSON index carries the same facts with links to each gym in every form', () => {
   const json = gymIndexJson([entry({ coverage: 'public_only' })], { siteUrl: SITE, totalGyms: 5, filters: { city: 'Bengaluru' } });
   assert.deepEqual(
