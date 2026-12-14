@@ -144,3 +144,10 @@ test('resolveMapsLink carries the place number over from where a share link lead
   const resolved = await resolveMapsLink(link, redirecting);
   assert.deepEqual([resolved.cid, resolved.placeName, resolved.lat], ['16645924113947909291', 'Aurum Fitness', 12.9332342]);
 });
+
+test('gym addresses keep letters that carry no strippable accent', async () => {
+  const { gymSlug } = await import('./rules.ts');
+  assert.equal(gymSlug('Da Nang', 'Đức Gym & Fitness'), 'da-nang-duc-gym-fitness');
+  assert.equal(gymSlug('Hà Nội', 'Phòng tập Thể Hình'), 'ha-noi-phong-tap-the-hinh');
+  assert.equal(gymSlug('', 'ฟิตเนส'), '', 'a name with no Latin letters gives nothing to build on');
+});

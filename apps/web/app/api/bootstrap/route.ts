@@ -8,7 +8,8 @@
  *     most reviewed ones that are not listed yet on the city's work list.
  *   ?action=run&city=Bengaluru&n=8&target=100
  *     takes the next few gyms off the list and reads them. It answers at once
- *     and carries on working, so a slow gym cannot time the request out.
+ *     and carries on working, so a slow gym cannot time the request out. With
+ *     chain=1 it keeps taking gyms until the target is reached or none are left.
  *   ?action=add&city=Bengaluru&names=Aurum+Fitness+Koramangala|Another+Gym
  *     lists gyms asked for by name, however few reviews they have.
  *   ?action=status&city=Bengaluru
@@ -36,6 +37,7 @@ import {
   gatherUnderCity,
   finishCandidate,
   getDb,
+  gymSlug,
   prunePending,
   removeImported,
   renameImported,
@@ -94,6 +96,8 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
     }
 
     const name = tidyPlaceName(branch.name);
+    // A gym's address on the site is built from its name, so a name with no Latin letters cannot be listed yet.
+    if (gymSlug('', name).length < 3) return await done({ status: 'failed', note: 'the name has no Latin letters' });
     // Google's neighbourhood field sometimes holds a stray word ("post") instead of a place.
     const area = branch.areas.find((value) => value.length > 3 && !/^(post|road|layout|india)$/i.test(value)) ?? '';
     // Two branches of a chain can carry the same name; the later ones are told apart by area, then street, then postcode.
@@ -184,16 +188,40 @@ export async function GET(request: Request) {
 
   if (action === 'run') {
     const target = whole(url.searchParams.get('target'), 100, 1, 1000);
-    const before = await bootstrapProgress(db, city);
+    const size = whole(url.searchParams.get('n'), 6, 1, 12);
+    const together = whole(url.searchParams.get('together'), 4, 1, 6);
+    const chain = url.searchParams.get('chain') === '1';
+    const hop = whole(url.searchParams.get('hop'), 0, 0, 100);
     // Gyms still being read count towards the target, so two requests cannot overshoot it together.
-    const room = target - before.counts.published - before.counts.working;
-    if (room <= 0) return answer(200, { city, claimed: 0, reason: 'target reached', progress: before.counts });
-    const batch = await claimCandidates(db, city, Math.min(room, whole(url.searchParams.get('n'), 6, 1, 12)));
-    if (batch.length > 0) after(() => importAll(db, city, batch, 4));
+    const take = async () => {
+      const now = await bootstrapProgress(db, city);
+      const room = target - now.counts.published - now.counts.working;
+      return room > 0 ? claimCandidates(db, city, Math.min(room, size)) : [];
+    };
+    const batch = await take();
+    if (batch.length > 0) {
+      const started = Date.now();
+      after(async () => {
+        await importAll(db, city, batch, together);
+        if (!chain) return;
+        // Keep going by itself: more batches while this request has time left, then hand over to a fresh one.
+        while (Date.now() - started < 170_000) {
+          const next = await take();
+          if (next.length === 0) return;
+          await importAll(db, city, next, together);
+        }
+        if (hop >= 30) return;
+        const onward = new URL(url);
+        onward.searchParams.set('hop', String(hop + 1));
+        await fetch(onward, { signal: AbortSignal.timeout(20_000) }).catch((error) => {
+          console.error(`[bootstrap] ${city}: could not hand over:`, error instanceof Error ? error.message : error);
+        });
+      });
+    }
     return answer(200, {
       city,
       claimed: batch.length,
-      reason: batch.length === 0 ? 'nothing waiting' : 'reading',
+      reason: batch.length === 0 ? 'nothing waiting, or the target is reached' : chain ? 'reading, and carrying on until done' : 'reading',
       gyms: batch.map((candidate) => (candidate.payload as { name?: string }).name ?? candidate.placeId),
       progress: (await bootstrapProgress(db, city)).counts,
     });

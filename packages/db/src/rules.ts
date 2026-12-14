@@ -13,6 +13,12 @@ export function freshnessFor(lastVerified: Date, now: Date = new Date()): Freshn
 
 function kebab(text: string): string {
   return text
+    // Letters that have no accent to strip, so would otherwise vanish ("Đức Gym" must not become "uc-gym").
+    .replace(/[đĐ]/g, 'd')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/ß/g, 'ss')
+    .replace(/[æÆ]/g, 'ae')
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
