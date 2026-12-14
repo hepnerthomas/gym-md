@@ -15,6 +15,7 @@ import {
   gatherUnderCity,
   prunePending,
   removeImported,
+  renameImported,
 } from './bootstrap.ts';
 import { createDb, type Db } from './client.ts';
 import { bootstrapSpendSince, countExtractionRunsSince, recordExtractionRun } from './runs.ts';
@@ -150,6 +151,14 @@ describe('bootstrap queue', { skip: process.env.DATABASE_URL ? false : 'DATABASE
     const [row] = await db.select({ slug: bootstrapQueue.slug }).from(bootstrapQueue).where(eq(bootstrapQueue.placeId, place(21)));
     assert.equal(row?.slug, `${cityPart}-chain-gym-outskirts`);
     assert.deepEqual(await gatherUnderCity(db, city), [], 'a second pass has nothing to do');
+
+    // A badly named listing can be corrected, unless the name is another gym's or the gym is not the import's.
+    const renamed = await renameImported(db, `${cityPart}-lone-gym`, 'Lone Gym Riverside', 'Riverside');
+    assert.equal(renamed, `${cityPart}-lone-gym-riverside`);
+    const [fixed] = await db.select({ name: gyms.name, address: gyms.address }).from(gyms).where(eq(gyms.placeId, place(22)));
+    assert.deepEqual(fixed, { name: 'Lone Gym Riverside', address: 'Riverside' });
+    assert.equal(await renameImported(db, renamed!, 'Chain Gym'), null, 'took a name already in use');
+    assert.equal(await renameImported(db, 'no-such-gym', 'Anything'), null);
     await db.delete(gyms).where(eq(gyms.city, village));
   });
 

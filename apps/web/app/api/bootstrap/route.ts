@@ -13,6 +13,8 @@
  *     how far the list has got, what was listed, and what the reading cost.
  *   ?action=gather&city=Bengaluru
  *     puts gyms an earlier version filed under a village's name back under the city.
+ *   ?action=rename&city=Bengaluru&slug=...&name=...&area=...
+ *     corrects the name (and area) of a gym the import listed.
  *   ?action=remove&city=Bengaluru&slug=...&why=not+a+gym
  *     takes down a listing the import made by mistake, if nobody has checked it since.
  *
@@ -33,6 +35,7 @@ import {
   getDb,
   prunePending,
   removeImported,
+  renameImported,
   submitMemberInventory,
   type BootstrapCandidate,
   type InventoryItemInput,
@@ -88,7 +91,8 @@ async function importGym(db: Db, city: string, candidate: BootstrapCandidate): P
     }
 
     const name = tidyPlaceName(branch.name);
-    const area = branch.areas[0] ?? '';
+    // Google's neighbourhood field sometimes holds a stray word ("post") instead of a place.
+    const area = branch.areas.find((value) => value.length > 3 && !/^(post|road|layout|india)$/i.test(value)) ?? '';
     // Two branches of a chain can carry the same name; the later ones are told apart by area, then street, then postcode.
     const street = branch.streets[0] ?? '';
     const names = [
@@ -202,6 +206,13 @@ export async function GET(request: Request) {
   }
 
   if (action === 'gather') return answer(200, { city, moved: await gatherUnderCity(db, city) });
+
+  if (action === 'rename') {
+    const slug = tidy(url.searchParams.get('slug'), 120);
+    const area = url.searchParams.get('area');
+    const renamed = await renameImported(db, slug, tidy(url.searchParams.get('name'), 80), area === null ? undefined : tidy(area, 80));
+    return answer(renamed ? 200 : 404, { from: slug, to: renamed });
+  }
 
   if (action === 'remove') {
     const slug = tidy(url.searchParams.get('slug'), 120);

@@ -191,3 +191,31 @@ export async function gatherUnderCity(db: Db, city: string): Promise<{ from: str
   }
   return moves;
 }
+
+/**
+ * Corrects the name, and optionally the area, of a gym the import listed.
+ * Its address on the site follows the name. False if the import did not list
+ * that gym, somebody has checked it since, or the new name is taken.
+ */
+export async function renameImported(db: Db, slug: string, name: string, address?: string): Promise<string | null> {
+  const [row] = await db
+    .select({ placeId: bootstrapQueue.placeId, id: gyms.id, city: gyms.city })
+    .from(bootstrapQueue)
+    .innerJoin(gyms, eq(gyms.slug, bootstrapQueue.slug))
+    .where(and(eq(bootstrapQueue.slug, slug), eq(bootstrapQueue.status, 'published'), eq(gyms.verification, 'unverified')))
+    .limit(1);
+  if (!row || name.trim().length < 2) return null;
+  const next = gymSlug(row.city, name.trim());
+  if (next !== slug) {
+    const [taken] = await db.select({ id: gyms.id }).from(gyms).where(eq(gyms.slug, next)).limit(1);
+    if (taken) return null;
+  }
+  await db.transaction(async (tx) => {
+    await tx
+      .update(gyms)
+      .set({ name: name.trim(), slug: next, ...(address === undefined ? {} : { address: address.trim() }) })
+      .where(eq(gyms.id, row.id));
+    await tx.update(bootstrapQueue).set({ slug: next }).where(eq(bootstrapQueue.placeId, row.placeId));
+  });
+  return next;
+}
